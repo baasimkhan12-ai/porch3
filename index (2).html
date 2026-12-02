@@ -1,0 +1,1326 @@
+<title>Porch</title>
+<!-- Paste everything into CodePen's HTML panel. No server needed. -->
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/gun@0.2020.1241/gun.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gun@0.2020.1241/sea.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+
+<div class="auth" id="auth">
+  <div class="card" id="boot" hidden><h1>Porch</h1><p>Logging you in…</p></div>
+  <form id="af" class="card">
+    <h1>Porch</h1>
+    <p>Pick a username and a password. No email, no phone number, no other site.</p>
+    <div class="tabs"><button type="button" class="on" id="tS">Sign up</button><button type="button" id="tL">Log in</button></div>
+    <label>Username<input id="u" autocomplete="username" maxlength="20" required></label>
+    <label>Password<input id="p" type="password" autocomplete="new-password" required></label>
+    <label class="chk"><input type="checkbox" id="rem" checked> Keep me logged in on this device</label>
+    <div class="err" id="ae" role="alert"></div>
+    <button class="go" id="ab">Create account</button>
+    <small>Use a new password here, not one from another site.</small>
+    <small id="net">Connecting to the network…</small>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <nav class="rail"><div class="logo">P</div><button class="ri" id="serverAdd" title="Create or join a private server">＋</button><div id="serverRail" class="server-rail"></div><button class="ri" id="rset" title="Settings">⚙</button></nav>
+  <aside class="side" id="side">
+    <div class="shead"><b>PORCH</b><span class="conn" id="conn">Connecting…</span></div>
+    <div class="scroll">
+      <div class="sec">Text channels <button id="addg" title="New channel">+</button></div><div id="chans"></div>
+      <div class="sec">Direct messages <button id="addf" title="Add a friend">+</button></div><div id="dms"></div>
+    </div>
+    <div class="user" id="userbar"></div>
+  </aside>
+  <section class="chat">
+    <header><button class="burger" id="bg" aria-label="Channels">☰</button><b id="title"></b><span class="ctop" id="ctopic"></span><button class="burger" id="bm" aria-label="Members">👥</button></header>
+    <div id="reqs"></div>
+    <form id="gf" class="addf" hidden><input id="gn" maxlength="24" autocomplete="off" placeholder="New channel name (anyone who types the same name joins)"><button>Join</button></form>
+    <form id="ff" class="addf" hidden><input id="fn" maxlength="21" autocomplete="off" placeholder="Username to send a friend request"><button>Send request</button></form>
+    <div class="note" id="note" role="status"></div>
+    <div id="msgs"></div>
+    <div id="prev" hidden></div>
+    <form id="send"><button type="button" id="att" title="Send a picture or short video">＋</button><input type="file" id="file" accept="image/*,video/*" hidden><input id="txt" maxlength="500" autocomplete="off" placeholder="Message…"><button class="sb">Send</button></form>
+  </section>
+  <aside class="mem" id="mem"></aside>
+</div>
+<div class="modal" id="modal" hidden></div>
+
+<style>
+  body { --bg0:#0b0714; --bg1:#120c22; --bg2:#171030; --bg3:#241a4d; --ink:#ece8ff; --mut:#9a90c4; --acc:#a259ff; --acc2:#00e5ff; --line:#2d2260; --glow:0 0 14px color-mix(in srgb, var(--acc) 60%, transparent); }
+  body[data-theme=matrix] { --bg0:#000; --bg1:#030a04; --bg2:#05100a; --bg3:#0c2415; --ink:#c8ffd6; --mut:#5fa873; --acc:#00ff66; --acc2:#b6ff00; --line:#0f3b1e; }
+  body[data-theme=cyber] { --bg0:#0a0a0f; --bg1:#12121a; --bg2:#16161f; --bg3:#26253a; --ink:#fff7d6; --mut:#a39b7a; --acc:#fcee09; --acc2:#ff2a6d; --line:#3a3820; }
+  body[data-theme=lava] { --bg0:#0e0605; --bg1:#190a08; --bg2:#1f0d0a; --bg3:#34170f; --ink:#ffe9e0; --mut:#b98a7c; --acc:#ff4d2e; --acc2:#ffb020; --line:#4a2018; }
+  body[data-theme=frost] { --bg0:#06121c; --bg1:#0a1d2c; --bg2:#0d2538; --bg3:#17405e; --ink:#e6f6ff; --mut:#82aac4; --acc:#4cc9ff; --acc2:#9bffea; --line:#1d4663; }
+  body[data-theme=light] { --bg0:#d9ddf0; --bg1:#e8ebf8; --bg2:#f7f8ff; --bg3:#dde2f6; --ink:#171a33; --mut:#5b6286; --acc:#6a3df0; --acc2:#0aa6c9; --line:#c9cfeb; --glow:none; }
+  body[data-theme=christmas] { --bg0:#08140f; --bg1:#10251a; --bg2:#153322; --bg3:#214a31; --ink:#f4fff5; --mut:#a8cbb0; --acc:#e53945; --acc2:#f5d76e; --line:#356044; }
+  body[data-theme=eid] { --bg0:#081b18; --bg1:#0d2923; --bg2:#12382e; --bg3:#1d5142; --ink:#f4fff7; --mut:#a8c9b7; --acc:#d5b45c; --acc2:#72e0ba; --line:#386b59; }
+  body[data-theme=halloween] { --bg0:#160b1c; --bg1:#24102d; --bg2:#30143a; --bg3:#482052; --ink:#fff0ff; --mut:#c3a3ca; --acc:#ff7a18; --acc2:#b5ff3b; --line:#62306b; }
+  body[data-theme=diwali] { --bg0:#1c0d08; --bg1:#2b160b; --bg2:#3b1d0c; --bg3:#592b10; --ink:#fff4df; --mut:#d4b58d; --acc:#ffb52e; --acc2:#ff5d3d; --line:#754018; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { background:var(--bg2); color:var(--ink); font:600 18px/1.35 Rajdhani, system-ui, sans-serif; }
+  [hidden] { display:none !important; }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  h1 { font:800 40px/1 Orbitron, sans-serif; letter-spacing:.04em; margin:0 0 8px; text-shadow:var(--glow); }
+  input:focus-visible, button:focus-visible, select:focus-visible { outline:2px solid var(--acc2); outline-offset:1px; }
+
+  /* login */
+  .auth { min-height:100%; display:grid; place-items:center; padding:20px; background:radial-gradient(circle at 20% 10%, color-mix(in srgb, var(--acc) 25%, transparent), transparent 55%), var(--bg0); }
+  .card { background:var(--bg1); border:1px solid var(--acc); border-radius:14px; padding:28px; width:min(420px,100%); box-shadow:var(--glow); }
+  .auth p { margin:0 0 16px; color:var(--mut); }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; }
+  .tabs button { flex:1; background:none; border:1px solid var(--line); border-radius:8px; padding:7px; }
+  .tabs button.on { background:var(--acc); color:#000; border-color:var(--acc); }
+  label { display:block; font-size:14px; font-weight:700; margin-bottom:10px; color:var(--mut); letter-spacing:.04em; }
+  label.chk { display:flex; gap:8px; align-items:center; color:var(--ink); }
+  label.chk input { width:18px; height:18px; margin:0; accent-color:var(--acc); }
+  input, select { display:block; width:100%; margin-top:4px; background:var(--bg0); border:1px solid var(--line); border-radius:8px; padding:9px 12px; color:var(--ink); }
+  .go { width:100%; background:linear-gradient(90deg,var(--acc),var(--acc2)); color:#000; border:0; border-radius:8px; padding:12px; font:800 16px Orbitron, sans-serif; letter-spacing:.06em; margin-top:4px; }
+  .go:disabled { opacity:.6; }
+  .err { color:#ff6b6b; min-height:1.4em; font-size:15px; }
+  small { display:block; margin-top:8px; color:var(--mut); text-align:center; font-size:14px; }
+
+  /* layout */
+  #app { height:100%; display:grid; grid-template-columns:64px 250px minmax(0,1fr) 230px; }
+  .rail { background:var(--bg0); display:flex; flex-direction:column; align-items:center; gap:12px; padding:12px 0; border-right:1px solid var(--line); }
+  .logo { width:44px; height:44px; display:grid; place-items:center; font:800 20px Orbitron, sans-serif; color:#000; background:linear-gradient(135deg,var(--acc),var(--acc2)); clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%); }
+  .ri { margin-top:auto; width:42px; height:42px; border-radius:12px; border:1px solid var(--line); background:var(--bg1); font-size:20px; }
+  .ri:hover { border-color:var(--acc); box-shadow:var(--glow); }
+  .side, .mem { background:var(--bg1); display:flex; flex-direction:column; min-height:0; }
+  .side { border-right:1px solid var(--line); }
+  .mem { border-left:1px solid var(--line); overflow-y:auto; padding:8px; display:block; }
+  .shead { display:flex; justify-content:space-between; align-items:center; padding:14px 14px; border-bottom:1px solid var(--line); font:800 17px Orbitron, sans-serif; letter-spacing:.1em; }
+  .conn { font:700 12px Rajdhani, sans-serif; letter-spacing:0; padding:2px 9px; border-radius:999px; background:#4a1d1d; color:#ff9d8a; }
+  .conn.ok { background:#12402a; color:#6dffb0; }
+  .scroll { flex:1; overflow-y:auto; padding:6px 8px; }
+  .sec { display:flex; justify-content:space-between; align-items:center; font:700 12px Rajdhani, sans-serif; letter-spacing:.14em; text-transform:uppercase; color:var(--mut); padding:12px 6px 4px; }
+  .sec button { background:none; border:0; color:var(--mut); font-size:20px; line-height:1; }
+  .sec button:hover { color:var(--acc2); }
+  .ch { display:flex; align-items:center; gap:8px; width:100%; background:none; border:0; border-radius:8px; padding:6px 8px; text-align:left; color:var(--mut); }
+  .ch:hover { background:var(--bg3); color:var(--ink); }
+  .ch.on { background:var(--bg3); color:var(--ink); box-shadow:inset 3px 0 var(--acc); }
+  .ch .hash { color:var(--acc2); font-weight:800; }
+  .ch .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .badge { background:#ff3b5c; color:#fff; border-radius:999px; font-size:12px; font-weight:800; padding:0 7px; }
+  .user { display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--bg0); border-top:1px solid var(--line); }
+  .user .ui { flex:1; min-width:0; line-height:1.1; }
+  .user small { margin:0; text-align:left; }
+  .gear { background:none; border:0; font-size:20px; color:var(--mut); }
+  .gear:hover { color:var(--acc2); }
+  .av { position:relative; flex:none; width:38px; height:38px; display:grid; place-items:center; font:800 16px Orbitron, sans-serif; color:#fff; border-radius:12px; overflow:hidden; background-size:cover!important; background-position:center!important; clip-path:none; }
+  .sm { width:30px; height:30px; font-size:13px; }
+  .dotw { position:relative; flex:none; }
+  .dot { position:absolute; right:-1px; bottom:-1px; width:11px; height:11px; border-radius:50%; border:2px solid var(--bg1); background:#6b6b80; }
+  .dot.online { background:#2fe37f; } .dot.idle { background:#ffc233; } .dot.dnd { background:#ff3b5c; }
+
+  .chat { display:flex; flex-direction:column; min-height:0; min-width:0; }
+  .chat > header { display:flex; align-items:center; gap:12px; padding:12px 18px; border-bottom:1px solid var(--line); background:var(--bg2); }
+  .chat > header b { font:800 18px Orbitron, sans-serif; letter-spacing:.04em; text-shadow:var(--glow); white-space:nowrap; }
+  .ctop { flex:1; color:var(--mut); font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .burger { display:none; background:none; border:1px solid var(--line); border-radius:8px; padding:4px 10px; font-size:18px; }
+  #reqs:empty { display:none; }
+  #reqs { background:var(--bg3); border-bottom:1px solid var(--line); padding:8px 14px; display:grid; gap:6px; }
+  .req { display:flex; align-items:center; gap:8px; font-size:16px; }
+  .req span { flex:1; }
+  .req button { border:1px solid var(--line); background:none; border-radius:8px; padding:2px 12px; }
+  .req button.y { background:var(--acc); color:#000; border-color:var(--acc); font-weight:800; }
+  .addf { display:flex; gap:8px; padding:10px 14px; border-bottom:1px solid var(--line); background:var(--bg1); }
+  .addf input { margin:0; }
+  .addf button { background:var(--acc); color:#000; border:0; border-radius:8px; padding:0 18px; font-weight:800; white-space:nowrap; }
+  .note { padding:0 18px; font-size:15px; color:#ffb3a6; }
+  .note:not(:empty) { padding:6px 18px; background:#3a1a1a; }
+  #msgs { flex:1; overflow-y:auto; padding:14px 18px; display:flex; flex-direction:column; gap:2px; }
+  .msg { display:flex; gap:12px; padding:6px 8px; border-radius:8px; border-left:3px solid transparent; width:100%; }
+  /* Keep other people's messages on the left and this user's messages on the right. */
+  .msg.mine { align-self:flex-end; justify-content:flex-end; width:fit-content; max-width:85%; flex-direction:row-reverse; }
+  .delete-msg{border:0;background:transparent;color:var(--mut);font-size:11px;padding:2px 5px;cursor:pointer;margin-left:6px}
+  .delete-msg:hover{color:#ef6464}
+  .deleted-note{color:var(--mut);font-style:italic}
+  .msg.mine .mb { text-align:right; }
+  .msg.mine .mh2 { justify-content:flex-end; }
+  .msg:hover { background:color-mix(in srgb, var(--bg3) 55%, transparent); }
+  .msg.ment { background:color-mix(in srgb, var(--acc) 16%, transparent); border-left-color:var(--acc2); }
+  .msg.pending { opacity:.6; }
+  .mb { min-width:0; }
+  .mh2 { display:flex; gap:10px; align-items:baseline; }
+  .nm2 { background:none; border:0; padding:0; font-weight:800; color:var(--acc2); }
+  .nm2:hover { text-decoration:underline; }
+  .mh2 time { font-size:12px; color:var(--mut); }
+  .mb p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font-weight:500; font-size:18px; }
+  .pic { display:block; margin-top:6px; max-width:min(360px,100%); max-height:300px; border-radius:10px; border:1px solid var(--line); cursor:zoom-in; }
+  .pic.big { max-width:100%; max-height:70vh; cursor:zoom-out; }
+  .vwait { margin-top:6px; padding:10px 14px; border:1px dashed var(--line); border-radius:10px; color:var(--mut); font-size:15px; }
+  .empty { margin:auto; color:var(--mut); text-align:center; max-width:28em; }
+  body.compact .msg { padding:2px 8px; } body.compact .av { width:28px; height:28px; font-size:12px; } body.compact .mb p { font-size:16px; }
+  #prev { display:flex; align-items:center; gap:10px; padding:8px 18px; border-top:1px solid var(--line); background:var(--bg1); }
+  #prev img { height:56px; border-radius:8px; }
+  #prev button { background:none; border:1px solid var(--line); border-radius:8px; padding:2px 10px; }
+  form#send { display:flex; gap:8px; padding:12px 18px; border-top:1px solid var(--line); background:var(--bg2); }
+  form#send input#txt { margin:0; flex:1; }
+  #att { width:44px; border-radius:8px; border:1px solid var(--line); background:var(--bg1); font-size:22px; }
+  #att:hover { border-color:var(--acc2); }
+  .sb { background:linear-gradient(90deg,var(--acc),var(--acc2)); color:#000; border:0; border-radius:8px; padding:0 22px; font:800 15px Orbitron, sans-serif; }
+  .mrow { display:flex; align-items:center; gap:10px; width:100%; background:none; border:0; border-radius:8px; padding:5px 6px; text-align:left; }
+  .mrow:hover { background:var(--bg3); }
+  .mrow div { min-width:0; line-height:1.1; }
+  .mrow b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mrow small { margin:0; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  /* settings */
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.7); display:grid; place-items:center; z-index:50; padding:14px; }
+  .mbox { background:var(--bg1); border:1px solid var(--acc); border-radius:14px; width:min(520px,100%); max-height:92vh; overflow-y:auto; padding:20px 22px; box-shadow:var(--glow); }
+  .mbox .mhd { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font:800 18px Orbitron, sans-serif; }
+  .mbox h4 { margin:16px 0 6px; font:800 13px Rajdhani, sans-serif; letter-spacing:.14em; text-transform:uppercase; color:var(--acc2); }
+  .mbox button.x { background:none; border:1px solid var(--line); border-radius:8px; padding:2px 10px; }
+  .themes { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .themes button { border:2px solid var(--line); border-radius:10px; padding:8px 4px; background:var(--bg0); font-size:14px; }
+  .themes button.on { border-color:var(--acc2); box-shadow:var(--glow); }
+  .themes i { display:block; height:16px; border-radius:6px; margin-bottom:5px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .mbox .btn { margin-top:8px; background:var(--bg3); border:1px solid var(--line); border-radius:8px; padding:7px 14px; }
+  .mbox .danger { background:#5b1b27; border-color:#ff3b5c; margin-top:16px; }
+  .profile-banner { width:100%; height:120px; object-fit:cover; border-radius:10px; background:var(--bg3); }
+  .profile-head { display:flex; align-items:center; gap:12px; margin:10px 0; }
+  .profile-head .av { width:64px; height:64px; font-size:24px; }
+  .profile-card { width:min(460px,100%); }
+  .upload-grid { display:grid; gap:14px; margin:14px 0; }
+  .upload-card { border:1px solid var(--line); background:var(--bg0); border-radius:12px; padding:12px; }
+  .upload-card strong { display:block; margin-bottom:8px; color:var(--ink); }
+  .upload-preview { width:100%; height:132px; border:1px dashed var(--line); border-radius:9px; display:grid; place-items:center; overflow:hidden; color:var(--mut); background:var(--bg1); margin-bottom:9px; }
+  .upload-preview img { width:100%; height:100%; object-fit:cover; }
+  .upload-meta { color:var(--mut); font-size:13px; min-height:18px; overflow-wrap:anywhere; }
+  .upload-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .upload-actions input { flex:1; min-width:0; font-size:14px; }
+  .upload-actions button { border:1px solid var(--line); background:var(--bg3); border-radius:8px; padding:5px 10px; }
+  #psave { width:100%; margin-top:10px; background:linear-gradient(90deg,var(--acc),var(--acc2)); color:#000; border:0; border-radius:9px; padding:11px; font-weight:800; }
+  #psave:disabled { opacity:.55; cursor:wait; }
+  .upload-hint { font-size:13px; color:var(--mut); margin:6px 0 0; }
+  .mut { color:var(--mut); margin:0; }
+
+  @media (max-width:1000px) {
+    #app { grid-template-columns:minmax(0,1fr); }
+    .rail { display:none; }
+    .side, .mem { position:fixed; top:0; bottom:0; z-index:30; width:min(86vw,300px); transition:transform .2s; }
+    .side { left:0; transform:translateX(-105%); }
+    .mem { right:0; transform:translateX(105%); }
+    body.sideopen .side, body.memopen .mem { transform:none; box-shadow:0 0 40px #000; }
+    .burger { display:block; }
+    .ctop { display:none; }
+    .chat > header b { flex:1; overflow:hidden; text-overflow:ellipsis; }
+  }
+
+  .server-rail{display:flex;flex-direction:column;gap:8px;align-items:center;max-height:55vh;overflow:auto;width:100%;padding:4px 0}
+  .server-icon{width:42px;height:42px;border-radius:14px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font-weight:800;overflow:hidden}
+  .server-icon.active{border-radius:12px;background:var(--acc);color:#080510}
+  .server-icon img{width:100%;height:100%;object-fit:cover}
+  .server-card{width:min(520px,94vw);max-height:85vh;overflow:auto;background:var(--bg1);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--glow)}
+  .server-card input,.server-card select{margin:6px 0 12px}
+  .server-card .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .server-card button{border:1px solid var(--line);border-radius:9px;background:var(--bg3);padding:8px 12px}
+  .server-card .primary{background:var(--acc);color:#090511;border:0;font-weight:800}
+  .server-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px;border:1px solid var(--line);border-radius:10px;margin:7px 0}
+  .server-item small{margin:0}
+  .server-icon-preview{width:68px;height:68px;border-radius:18px;object-fit:cover;background:var(--bg3);border:1px solid var(--line);display:block;margin:8px 0}
+  .server-members{display:grid;gap:7px;margin-top:10px}.server-member{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:9px}.server-member .member-name{flex:1;min-width:0}.server-member button{padding:5px 9px}
+
+  .server-chat-wrap{display:flex;flex-direction:column;gap:8px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--bg0);padding:10px;min-height:300px}
+  .server-chat-log{height:260px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px}
+  .server-chat-msg{padding:7px 9px;border-radius:9px;background:var(--bg2);overflow-wrap:anywhere}
+  .server-chat-msg.mine{border:1px solid color-mix(in srgb,var(--acc) 55%,transparent)}
+  .server-chat-msg b{color:var(--acc2);margin-right:8px}
+  .server-chat-msg time{font-size:11px;color:var(--mut)}
+  .server-delete{float:right;border:0;background:transparent;color:var(--mut);font-size:11px;cursor:pointer}
+  .server-delete:hover{color:#ef6464}
+  .server-chat-msg p{margin:3px 0 0;white-space:pre-wrap}
+  .server-msg-tools{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}.server-msg-tools button,.server-reactions button{font-size:13px;padding:3px 7px;border:1px solid var(--line);border-radius:7px;background:var(--bg1)}.server-reactions{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}.server-reactions button.active{border-color:var(--acc2);color:var(--acc2)}.server-pinned{font-size:12px;color:var(--acc2);margin-top:5px}.server-role{font-size:11px;color:var(--acc2);margin-left:5px}.server-member select{width:auto;max-width:110px;padding:4px;font-size:12px}
+  .server-chat-send{display:flex;gap:7px}
+  .server-chat-send input{margin:0;min-width:0;flex:1}
+  .server-chat-send button{background:var(--acc);color:#090511;border:0;font-weight:800}
+  .server-layout{display:grid;grid-template-columns:170px minmax(0,1fr);gap:12px}
+  .server-channel-side{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg0);min-width:0}
+  .server-channel-side h4{margin:4px 0 10px}.server-channel-list{display:grid;gap:5px}
+  .server-channel-btn{width:100%;text-align:left;background:var(--bg2)!important;border:1px solid transparent!important;padding:8px!important}
+  .server-channel-btn.active{border-color:var(--acc)!important;color:var(--acc2)}
+  .server-channel-tools{display:grid;gap:6px;margin-top:12px}.server-channel-tools button{width:100%}
+  .server-main{min-width:0}.server-danger{color:#ff7777!important;border-color:#a44!important}
+  @media(max-width:600px){.server-layout{grid-template-columns:1fr}.server-channel-side{order:0}.server-main{order:1}.server-channel-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .server-card.chatting{width:min(760px,96vw)}
+  .public-server-results{display:grid;gap:7px;max-height:230px;overflow:auto;margin-top:9px}
+  .public-server-item{display:flex;align-items:center;gap:9px;padding:9px;border:1px solid var(--line);border-radius:10px}
+  .public-server-item .server-result-name{flex:1;min-width:0}
+  .public-server-item small{display:block;color:var(--mut)}
+
+</style>
+
+<script>
+const $ = id => document.getElementById(id);
+const gun = Gun({ peers: ['wss://relay.peer.ooo/gun'] });
+const user = gun.user();
+let mode = 'signup', started = false, ME = null, pendingAlias = '', remember = true, drawTimer, note, authTimer = null;
+const ls = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const once = node => new Promise(res => {                // read one value, give up after 7s
+  let done = false;
+  const t = setTimeout(() => { if (!done) { done = true; res(null); } }, 7000);
+  node.once(v => { if (done) return; done = true; clearTimeout(t); res(v === undefined ? null : v); });
+});
+function say(msg) { $('note').textContent = msg || ''; clearTimeout(note); if (msg) note = setTimeout(() => $('note').textContent = '', 5000); }
+
+// ---- network: start with one relay, then add volunteer relays from Gun's public list
+let net = 0, mqUp = 0;
+function netUi() {
+  const ok = net > 0 || mqUp > 0;
+  $('net').textContent = ok ? 'Connected to the network ✓' : 'Connecting to the network…';
+  $('conn').textContent = ok ? 'Online' : 'Connecting…';
+  $('conn').classList.toggle('ok', ok);
+}
+gun.on('hi', () => { net++; netUi(); });
+gun.on('bye', () => { net = Math.max(0, net - 1); netUi(); });
+fetch('https://raw.githubusercontent.com/wiki/amark/gun/volunteer.dht.md')
+  .then(r => r.text())
+  .then(t => {
+    const urls = [...new Set((t.match(/(?:wss?|https?):\/\/[^\s|)"'<>\]]+/g) || []).filter(u => /\/gun\/?$/.test(u)))];
+    urls.sort(() => Math.random() - .5);
+    if (urls.length) gun.opt({ peers: urls.slice(0, 4) });
+  }).catch(() => {});
+
+// ---- instant delivery: public MQTT brokers (two, for backup). Gun keeps the history.
+const h53 = (str) => {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+};
+const mq = [], handlers = new Map();
+if (typeof mqtt !== 'undefined') {
+  ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'].forEach(url => {
+    try {
+      const cl = mqtt.connect(url, { clientId: 'porch_' + Math.random().toString(16).slice(2, 10), clean: true, reconnectPeriod: 3000, connectTimeout: 10000 });
+      let up = false;
+      cl.on('connect', () => { if (!up) { up = true; mqUp++; } netUi(); handlers.forEach((_, t) => cl.subscribe(t)); });
+      cl.on('close', () => { if (up) { up = false; mqUp--; } netUi(); });
+      cl.on('error', () => {});
+      cl.on('message', (topic, payload) => {
+        const h = handlers.get(topic); if (!h) return;
+        try { h(JSON.parse(payload.toString())); } catch (e) {}
+      });
+      mq.push(cl);
+    } catch (e) {}
+  });
+}
+function listen(topic, fn) { handlers.set(topic, fn); mq.forEach(c => { if (c.connected) c.subscribe(topic); }); }
+function shout(topic, obj) { const j = JSON.stringify(obj); mq.forEach(c => { if (c.connected) c.publish(topic, j); }); }
+const inboxTopic = pub => 'porch-v1/inbox/' + h53(pub);
+
+// ---- sign up / log in (and remembered login)
+function setMode(m) {
+  mode = m;
+  $('tS').classList.toggle('on', m === 'signup'); $('tL').classList.toggle('on', m === 'login');
+  $('ab').textContent = m === 'signup' ? 'Create account' : 'Log in';
+  $('p').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
+  $('ae').textContent = '';
+}
+$('tS').onclick = () => setMode('signup');
+$('tL').onclick = () => setMode('login');
+function fail(msg) { $('ae').textContent = msg; $('ab').disabled = false; if (authTimer) { clearTimeout(authTimer); authTimer = null; } }
+
+function login(name, pass) {
+  pendingAlias = name;
+  // A lightweight challenge appears only after repeated failed logins on this browser.
+  const failed = Number(ls.get('porch_login_failures', 0)) || 0;
+  if (failed >= 3) {
+    const x = 2 + Math.floor(Math.random() * 6), y = 1 + Math.floor(Math.random() * 6);
+    const answer = window.prompt('Quick security check: what is ' + x + ' + ' + y + '?');
+    if (answer === null || answer.trim() !== String(x + y)) {
+      ls.set('porch_login_failures', failed + 1);
+      return fail('CAPTCHA not completed. Please try again.');
+    }
+  }
+  if (authTimer) clearTimeout(authTimer);
+  authTimer = setTimeout(() => fail('Login timed out. Check your connection and try again.'), 20000);
+  user.auth(name, pass, ack => {
+    if (ack && ack.err) {
+      ls.set('porch_login_failures', failed + 1);
+      fail(mode === 'login' ? 'Wrong username or password.' : ack.err);
+    }
+  });
+}
+$('af').onsubmit = e => {
+  e.preventDefault();
+  const name = $('u').value.trim(), pass = $('p').value;
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) return fail('Username: 3 to 20 letters, numbers or underscores.');
+  if (pass.length < 6) return fail('Password must be at least 6 characters.');
+  remember = $('rem').checked;
+  // Remove any previous account's saved session immediately when this login
+  // should not be remembered. A stale session must never restore another user.
+  if (!remember) ls.del('porch_session');
+  $('ab').disabled = true; $('ae').textContent = '';
+  if (authTimer) { clearTimeout(authTimer); authTimer = null; }
+  if (mode === 'login') return login(name, pass);
+  // Check both Gun's account-alias index and Porch's own username index
+  // before asking Gun to create the account. Normalize case so Foo and foo
+  // cannot be registered as separate Porch names going forward.
+  (async () => {
+    if (net <= 0) return fail('Porch is still connecting. Wait until it says connected, then try again.');
+    const key = name.toLowerCase();
+    const [gunAlias, porchAlias] = await Promise.all([
+      once(gun.get('~@' + name)),
+      once(gun.get('porch').get('usernames').get(key))
+    ]);
+    if ((gunAlias && gunAlias.pub) || (porchAlias && porchAlias.pub)) {
+      return fail('That username is already taken. Please choose another one.');
+    }
+    if (authTimer) clearTimeout(authTimer);
+    authTimer = setTimeout(() => fail('Account creation timed out. Check your connection and try again.'), 20000);
+    user.create(name, pass, ack => {
+      if (authTimer) { clearTimeout(authTimer); authTimer = null; }
+      if (ack && ack.err) return fail(/already|exist|taken/i.test(ack.err) ? 'That username is already taken. Please choose another one.' : ack.err);
+      if (!ack) return fail('No response from the server. Please try again.');
+      login(name, pass);
+    });
+  })().catch(() => fail('Could not check that username. Check your connection and try again.'));
+};
+
+const saved = ls.get('porch_session', null);
+if (saved && saved.pair && saved.alias) {                 // came back: log in automatically
+  $('af').hidden = true; $('boot').hidden = false;
+  pendingAlias = saved.alias; remember = true;
+  const showForm = () => { $('boot').hidden = true; $('af').hidden = false; };
+  const t = setTimeout(() => { showForm(); }, 20000);
+  user.auth(saved.pair, ack => { if (ack && ack.err) { clearTimeout(t); ls.del('porch_session'); showForm(); } });
+}
+
+// ---- look & settings
+const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const prefs = Object.assign({ theme: 'arcade', accent: '', status: 'online', about: '', sound: true, compact: false }, ls.get('porch_prefs', {}));
+const THEMES = { arcade: ['Neon Arcade', '#a259ff', '#00e5ff'], matrix: ['Matrix', '#00ff66', '#b6ff00'], cyber: ['Cyberpunk', '#fcee09', '#ff2a6d'], lava: ['Lava', '#ff4d2e', '#ffb020'], frost: ['Frost', '#4cc9ff', '#9bffea'], light: ['Daylight', '#6a3df0', '#0aa6c9'], christmas: ['Christmas 🎄', '#e53945', '#f5d76e'], eid: ['Eid 🌙', '#d5b45c', '#72e0ba'], halloween: ['Halloween 🎃', '#ff7a18', '#b5ff3b'], diwali: ['Diwali 🪔', '#ffb52e', '#ff5d3d'] };
+const STAT = { online: 'Online', idle: 'Idle', dnd: 'Do not disturb', invisible: 'Invisible' };
+function applyPrefs() {
+  document.body.dataset.theme = prefs.theme;
+  document.body.classList.toggle('compact', prefs.compact);
+  if (prefs.accent) document.body.style.setProperty('--acc', prefs.accent); else document.body.style.removeProperty('--acc');
+}
+function savePrefs() { ls.set('porch_prefs', prefs); applyPrefs(); beat(); renderUser(); }
+applyPrefs();
+
+const profileCache = {};
+function avatar(name, st, pub) {
+  const w = h('div', 'dotw'), a = h('div', 'av', (name || '?').charAt(0).toUpperCase());
+  const prof = pub && profileCache[pub];
+  if (prof && prof.pic) {
+    // Do not leave the fallback initial on top of the uploaded picture.
+    a.textContent = '';
+    a.style.background = 'center/cover no-repeat';
+    a.style.backgroundImage = 'url(' + JSON.stringify(prof.pic) + ')';
+  } else {
+    a.style.background = 'hsl(' + (parseInt(h53(name || ''), 36) % 360) + ' 65% 42%)';
+  }
+  w.appendChild(a);
+  if (st) w.appendChild(h('span', 'dot ' + st));
+  // Fetch remote profile once so their picture appears in chat/member lists too.
+  if (pub && !prof && pub !== (ME && ME.pub) && !profileCache['loading:' + pub]) {
+    profileCache['loading:' + pub] = true;
+    once(gun.get('~' + pub).get('porch').get('profile')).then(d => {
+      profileCache[pub] = d && typeof d === 'object' ? d : {};
+      delete profileCache['loading:' + pub];
+      if (ME) { renderTabs(); if (cur) draw(); }
+    }).catch(() => { delete profileCache['loading:' + pub]; });
+  }
+  return w;
+}
+const mentions = t => !!(ME && new RegExp('@' + ME.alias + '\\b', 'i').test(t || ''));
+let actx;
+function ping() {
+  if (!prefs.sound || prefs.status === 'dnd') return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'square'; o.frequency.value = 880; g.gain.value = .04; o.connect(g); g.connect(actx.destination);
+    o.start(); o.frequency.setValueAtTime(1320, actx.currentTime + .08); o.stop(actx.currentTime + .17);
+  } catch (e) {}
+}
+
+// ---- who is online (live over MQTT)
+const members = {};
+function beat() {
+  if (!ME) return;
+  if (prefs.status === 'invisible') return shout('porch-v1/presence', { pub: ME.pub, st: 'off' });
+  shout('porch-v1/presence', { pub: ME.pub, a: ME.alias, st: prefs.status, ab: prefs.about.slice(0, 60) });
+}
+listen('porch-v1/presence', d => {
+  if (!d || !d.pub || !ME || d.pub === ME.pub) return;
+  if (d.st === 'off') delete members[d.pub];
+  else {
+    const isNew = !members[d.pub];
+    members[d.pub] = { a: String(d.a || '').slice(0, 20), st: ['online', 'idle', 'dnd'].includes(d.st) ? d.st : 'online', ab: String(d.ab || '').slice(0, 60), seen: Date.now() };
+    if (isNew) setTimeout(beat, Math.random() * 1500);     // tell the newcomer we're here too
+  }
+  renderTabs();
+});
+setInterval(beat, 25000);
+setInterval(() => { let ch = false; for (const k in members) if (Date.now() - members[k].seen > 70000) { delete members[k]; ch = true; } if (ch && ME) renderTabs(); }, 15000);
+
+function renderMembers() {
+  const box = $('mem'); box.innerHTML = '';
+  if (!ME) return;
+  const online = Object.entries(members).map(([pub, m]) => Object.assign({ pub }, m));
+  if (prefs.status !== 'invisible') online.push({ pub: ME.pub, a: ME.alias, st: prefs.status, ab: prefs.about });
+  // Friend conversations are the durable roster; presence only determines online/offline.
+  const roster = new Map();
+  Object.values(convs).filter(c => c.kind === 'f' && c.pub).forEach(c => {
+    roster.set(c.pub, { pub: c.pub, a: c.name || 'Friend', ab: '', st: members[c.pub]?.st || 'offline', mutual: !!c.mutual });
+  });
+  online.forEach(m => roster.set(m.pub, Object.assign({}, roster.get(m.pub) || {}, m)));
+  const all = [...roster.values()].filter(m => m.pub !== ME.pub || prefs.status !== 'invisible');
+  const live = all.filter(m => m.st !== 'offline');
+  const away = all.filter(m => m.st === 'offline');
+  const addSection = (label, arr) => {
+    box.appendChild(h('div', 'sec', label + ' — ' + arr.length));
+    arr.sort((a,b) => (a.a || '').localeCompare(b.a || '')).forEach(m => {
+      const r = h('button', 'mrow'), d = h('div');
+      d.appendChild(h('b', '', (m.a || 'User') + (m.pub === ME.pub ? ' (you)' : '')));
+      if (m.ab) d.appendChild(h('small', '', m.ab));
+      else if (m.st === 'offline') d.appendChild(h('small', '', 'Offline'));
+      const av = avatar(m.a, m.st, m.pub); av.style.cursor = 'pointer'; av.onclick = () => showProfile(m.pub, m.a, m.pub === ME.pub);
+      r.appendChild(av); r.appendChild(d); d.style.cursor = 'pointer'; d.onclick = () => showProfile(m.pub, m.a, m.pub === ME.pub);
+      if (m.pub !== ME.pub) r.onclick = () => { say('Opening a private chat with ' + m.a + '…'); befriend(m.pub, m.a).then(() => say('')).catch(e => say(e.message)); };
+      box.appendChild(r);
+    });
+    if (!arr.length) box.appendChild(h('small', 'mut', 'Nobody here yet.'));
+  };
+  addSection('Online', live);
+  addSection('Offline friends', away);
+}
+function renderUser() {
+  const u = $('userbar'); if (!ME) return;
+  u.innerHTML = ''; const myav = avatar(ME.alias, prefs.status === 'invisible' ? '' : prefs.status, ME.pub); myav.onclick = () => showProfile(ME.pub, ME.alias, true); myav.style.cursor = 'pointer'; u.appendChild(myav);
+  const d = h('div', 'ui'); d.appendChild(h('b', '', ME.alias)); d.appendChild(h('small', '', STAT[prefs.status])); u.appendChild(d);
+  const g = h('button', 'gear', '⚙'); g.title = 'Settings'; g.onclick = openSettings; u.appendChild(g);
+}
+
+// ---- settings window
+function logout() { ls.del('porch_session'); user.leave(); location.reload(); }
+function openSettings() {
+  const m = $('modal'); m.hidden = false; m.innerHTML = '';
+  const b = h('div', 'mbox');
+  b.innerHTML = `<div class="mhd">SETTINGS <button class="x" id="sx">✕</button></div>
+    <h4>Theme</h4><div class="themes" id="thm"></div>
+    <label style="margin-top:10px">Accent colour <input type="color" id="sacc"></label><button class="btn" id="sreset" type="button">Reset accent</button>
+    <h4>My account</h4><p class="mut">Signed in as <b>${ME.alias}</b></p><button class="btn" id="editprofile" type="button">Edit profile picture & banner</button>
+    <label>Status <select id="sst"><option value="online">Online</option><option value="idle">Idle</option><option value="dnd">Do not disturb</option><option value="invisible">Invisible</option></select></label>
+    <label>About me <input id="sab" maxlength="60" placeholder="Playing Elden Ring…"></label>
+    <label class="chk"><input type="checkbox" id="ssnd"> Notification sounds</label>
+    <label class="chk"><input type="checkbox" id="scmp"> Compact messages</label>
+    <h4>Change password</h4><div class="two"><input id="po" type="password" placeholder="Current" autocomplete="current-password"><input id="pn" type="password" placeholder="New (6+ characters)" autocomplete="new-password"></div>
+    <button class="btn" id="pgo" type="button">Change password</button>
+    <button class="btn danger" id="out2" type="button">Log out</button>`;
+  m.appendChild(b);
+  const t = b.querySelector('#thm');
+  Object.entries(THEMES).forEach(([k, v]) => {
+    const x = h('button', k === prefs.theme ? 'on' : '', v[0]); x.type = 'button';
+    const sw = h('i'); sw.style.background = 'linear-gradient(90deg,' + v[1] + ',' + v[2] + ')'; x.prepend(sw);
+    x.onclick = () => { prefs.theme = k; savePrefs(); t.querySelectorAll('button').forEach(y => y.classList.toggle('on', y === x)); };
+    t.appendChild(x);
+  });
+  const q = id => b.querySelector(id);
+  q('#editprofile').onclick = () => editProfile();
+  q('#sacc').value = prefs.accent || THEMES[prefs.theme][1];
+  q('#sacc').oninput = e => { prefs.accent = e.target.value; savePrefs(); };
+  q('#sreset').onclick = () => { prefs.accent = ''; savePrefs(); q('#sacc').value = THEMES[prefs.theme][1]; };
+  q('#sst').value = prefs.status; q('#sst').onchange = e => { prefs.status = e.target.value; savePrefs(); };
+  q('#sab').value = prefs.about; q('#sab').onchange = e => { prefs.about = e.target.value.trim(); savePrefs(); };
+  q('#ssnd').checked = prefs.sound; q('#ssnd').onchange = e => { prefs.sound = e.target.checked; savePrefs(); if (prefs.sound) ping(); };
+  q('#scmp').checked = prefs.compact; q('#scmp').onchange = e => { prefs.compact = e.target.checked; savePrefs(); };
+  q('#pgo').onclick = () => {
+    const o = q('#po').value, n = q('#pn').value;
+    if (n.length < 6) return say('New password must be at least 6 characters.');
+    user.auth(ME.alias, o, ack => say(ack.err ? 'Current password is wrong.' : 'Password changed ✓'), { change: n });
+  };
+  q('#out2').onclick = logout;
+  q('#sx').onclick = () => m.hidden = true;
+}
+$('modal').onclick = e => { if (e.target === $('modal')) $('modal').hidden = true; };
+addEventListener('keydown', e => { if (e.key === 'Escape') $('modal').hidden = true; });
+$('rset').onclick = openSettings;
+$('bg').onclick = () => { document.body.classList.toggle('sideopen'); document.body.classList.remove('memopen'); };
+$('bm').onclick = () => { document.body.classList.toggle('memopen'); document.body.classList.remove('sideopen'); };
+const closeDrawers = () => document.body.classList.remove('sideopen', 'memopen');
+$('addg').onclick = () => { $('ff').hidden = true; $('gf').hidden = !$('gf').hidden; if (!$('gf').hidden) $('gn').focus(); closeDrawers(); };
+$('addf').onclick = () => { $('gf').hidden = true; $('ff').hidden = !$('ff').hidden; if (!$('ff').hidden) $('fn').focus(); closeDrawers(); };
+
+// ---- public profiles (profile images/banners are intentionally public)
+async function loadProfile(pub) {
+  if (profileCache[pub]) return profileCache[pub];
+  const d = await once(gun.get('~' + pub).get('porch').get('profile'));
+  profileCache[pub] = d && typeof d === 'object' ? d : {};
+  return profileCache[pub];
+}
+async function showProfile(pub, alias, mine=false) {
+  const profile = await loadProfile(pub), m = $('modal'); m.hidden = false; m.innerHTML = '';
+  const b = h('div', 'mbox profile-card');
+  const close = h('button','x','✕'); close.onclick=()=>m.hidden=true;
+  const banner = h('img','profile-banner'); banner.alt='Profile banner'; if (profile.banner) banner.src=profile.banner;
+  const head = h('div','profile-head'); head.appendChild(avatar(alias,'',pub));
+  const info=h('div'); info.appendChild(h('b','',alias)); info.appendChild(h('p','mut',profile.about || 'No profile bio yet.')); head.appendChild(info);
+  b.appendChild(close); b.appendChild(banner); b.appendChild(head);
+  if (mine) { const edit=h('button','btn','Edit profile'); edit.onclick=()=>editProfile(); b.appendChild(edit); }
+  else {
+    const dm=h('button','btn','Message');
+    const friendship = await once(user.get('porch').get('friends').get(pub));
+    if (friendship && friendship.a) {
+      dm.textContent = 'Open private chat';
+      dm.onclick = async () => {
+        try {
+          const epub = await once(gun.get('~' + pub).get('epub'));
+          if (!epub) throw new Error('Could not load their encryption key. Try again.');
+          await openFriend(pub, friendship.a || alias, epub);
+          switchTo('f:' + pub); m.hidden = true;
+        } catch (e) { say(e.message); }
+      };
+    } else {
+      dm.textContent = 'Send friend request';
+      dm.onclick=()=>befriend(pub,alias).then(()=>{m.hidden=true;}).catch(e=>say(e.message));
+    }
+    b.appendChild(dm);
+  }
+  m.appendChild(b);
+}
+function editProfile() {
+  const m=$('modal'); m.hidden=false; m.innerHTML=''; const b=h('div','mbox profile-card');
+  b.innerHTML=`<div class="mhd">EDIT PROFILE <button class="x" id="px" type="button">✕</button></div>
+    <p class="mut">Make your Porch profile yours. Pictures and banners are visible to other Porch users.</p>
+    <label>About me<input id="pabout" maxlength="100" placeholder="A little about you"></label>
+    <div class="upload-grid">
+      <section class="upload-card"><strong>Profile picture</strong><div class="upload-preview" id="pprev">Choose a picture</div>
+        <div class="upload-actions"><input id="ppic" type="file" accept="image/*"><button type="button" id="pclear">Remove</button></div>
+        <div class="upload-meta" id="pmeta">PNG, JPG, WEBP or GIF · up to 2 MB</div></section>
+      <section class="upload-card"><strong>Profile banner</strong><div class="upload-preview" id="bprev">Choose a banner</div>
+        <div class="upload-actions"><input id="pbanner" type="file" accept="image/*"><button type="button" id="bclear">Remove</button></div>
+        <div class="upload-meta" id="bmeta">Images or animated GIF · up to 2 MB</div></section>
+    </div>
+    <p class="upload-hint">Tip: square images look best for your profile picture; wide images look best for your banner. Large non-GIF images are automatically optimized before saving.</p>
+    <button id="psave" type="button">Save profile</button>`;
+  m.appendChild(b); const q=id=>b.querySelector(id); const old=profileCache[ME.pub]||{}; q('#pabout').value=old.about||'';
+  let clearPic=false, clearBanner=false;
+  const setPreview=(file,input,preview,meta,oldData,which)=>{
+    const area=q(preview), info=q(meta); area.innerHTML='';
+    const data=file?null:oldData;
+    if(file){ const url=URL.createObjectURL(file); const im=h('img'); im.src=url; im.onload=()=>URL.revokeObjectURL(url); area.appendChild(im); info.textContent=file.name+' · '+(file.size/1024/1024).toFixed(2)+' MB · ready'; }
+    else if(data){ const im=h('img'); im.src=data; area.appendChild(im); info.textContent='Current image · choose another to replace it'; }
+    else { area.textContent='No image selected'; info.textContent='PNG, JPG, WEBP or GIF · up to 2 MB'; }
+  };
+  setPreview(null,'#ppic','#pprev','#pmeta',old.pic,'pic');
+  setPreview(null,'#pbanner','#bprev','#bmeta',old.banner,'banner');
+  const bindPicker=(input,preview,meta,oldData,clearId,kind)=>{
+    q(input).onchange=()=>{
+      const f=q(input).files[0]; if(!f)return;
+      if(!f.type.startsWith('image/')){q(input).value='';say('Please choose an image file.');return;}
+      if(f.size>2*1024*1024){q(input).value='';say('That file is too large. Maximum image size is 2 MB.');return;}
+      if(!/^image\/(png|jpeg|webp|gif|avif|bmp)$/.test(f.type)){q(input).value='';say('Please use PNG, JPG, WEBP, GIF, AVIF or BMP.');return;}
+      if(kind==='pic')clearPic=false; else clearBanner=false;
+      setPreview(f,input,preview,meta,oldData,kind);
+    };
+    q(clearId).onclick=()=>{q(input).value=''; if(kind==='pic')clearPic=true; else clearBanner=true; setPreview(null,input,preview,meta,'',kind);};
+  };
+  bindPicker('#ppic','#pprev','#pmeta',old.pic,'#pclear','pic');
+  bindPicker('#pbanner','#bprev','#bmeta',old.banner,'#bclear','banner');
+  q('#px').onclick=()=>m.hidden=true;
+  q('#psave').onclick=async()=>{
+    const btn=q('#psave'); btn.disabled=true; btn.textContent='Preparing images…';
+    try {
+      const convert=async f=>{
+        if(!f)return null;
+        if(f.size>2*1024*1024)throw Error('Each image must be 2 MB or smaller.');
+        // Keep GIF animation intact. Optimize regular images for reliable relay storage.
+        if(f.type==='image/gif')return await readURL(f);
+        return await shrink(f);
+      };
+      const pic=await convert(q('#ppic').files[0]), banner=await convert(q('#pbanner').files[0]);
+      const profile={about:q('#pabout').value.trim(),pic:clearPic?'':(pic||old.pic||''),banner:clearBanner?'':(banner||old.banner||'')};
+      btn.textContent='Saving profile…';
+      gun.get('~'+ME.pub).get('porch').get('profile').put(profile,ack=>{
+        if(ack && ack.err){btn.disabled=false;btn.textContent='Try again';say('Could not save your profile. Check your connection and try again.');return;}
+        profileCache[ME.pub]=profile; m.hidden=true; renderUser(); renderTabs(); say('Profile updated ✓');
+      });
+      // Gun relays may not acknowledge reliably; keep the form open if no confirmation arrives.
+      setTimeout(()=>{if(!m.hidden && btn.textContent==='Saving profile…'){btn.disabled=false;btn.textContent='Save profile';say('Still waiting for the network. You can try saving again.');}},12000);
+    } catch(e){btn.disabled=false;btn.textContent='Save profile';say(e.message||'Could not prepare that image.');}
+  };
+}
+
+// ---- pictures and short videos
+let pend = null;
+const readURL = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read that file.')); r.readAsDataURL(f); });
+function shrink(f) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(f), im = new Image();
+    im.onload = () => {
+      URL.revokeObjectURL(u);
+      let sc = Math.min(1, 900 / Math.max(im.width, im.height)), q = .78, out = '';
+      for (let k = 0; k < 6; k++) {
+        const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * sc)); cv.height = Math.max(1, Math.round(im.height * sc));
+        const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height);
+        out = cv.toDataURL('image/jpeg', q); if (out.length < 240000) break; q = Math.max(.45, q - .1); sc *= .8;
+      }
+      res(out);
+    };
+    im.onerror = () => rej(new Error('Could not read that picture.'));
+    im.src = u;
+  });
+}
+$('att').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    if (f.type.startsWith('image/')) pend = { img: await shrink(f) };
+    else if (f.type.startsWith('video/')) {
+      if (f.size > 1100000) throw new Error('Videos must be under about 1 MB (a few seconds). Longer clips need a file host.');
+      pend = { video: await readURL(f) };
+    } else throw new Error('Pictures and short videos only.');
+    showPrev();
+  } catch (x) { say(x.message); }
+};
+function showPrev() {
+  const p = $('prev'); p.innerHTML = '';
+  if (!pend) { p.hidden = true; return; }
+  p.hidden = false;
+  if (pend.img) { const i = h('img'); i.src = pend.img; p.appendChild(i); } else p.appendChild(h('span', '', '🎞 Short video ready to send'));
+  const x = h('button', '', '✕'); x.type = 'button'; x.onclick = () => { pend = null; showPrev(); }; p.appendChild(x);
+}
+function sendChunks(c, url, mid, n) {
+  for (let i = 0; i < n; i++) setTimeout(async () => {
+    let d = url.slice(i * 60000, (i + 1) * 60000);
+    if (c.kind === 'f') d = await SEA.encrypt(d, c.secret);
+    shout(c.topic + '/v', { mid, i, n, d });
+  }, i * 40);
+}
+function gotChunk(c, p) {
+  if (!p || !p.mid || !p.n) return;
+  const o = c.vparts[p.mid] || (c.vparts[p.mid] = { n: p.n, got: {}, cnt: 0 });
+  if (o.got[p.i] !== undefined) return;
+  Promise.resolve(c.kind === 'f' ? SEA.decrypt(p.d, c.secret) : p.d).then(d => {
+    if (typeof d !== 'string' || o.got[p.i] !== undefined) return;
+    o.got[p.i] = d; o.cnt++;
+    if (o.cnt === o.n) { c.vdone[p.mid] = Array.from({ length: o.n }, (_, i) => o.got[i]).join(''); delete c.vparts[p.mid]; if (c === cur) draw(); }
+  });
+}
+function slash(t) {
+  let m;
+  if ((m = t.match(/^\/roll(?:\s+(\d{1,2})d(\d{1,3}))?$/i))) {
+    const n = +(m[1] || 1), sd = +(m[2] || 6), r = [...Array(n)].map(() => 1 + Math.floor(Math.random() * sd));
+    return '🎲 rolled ' + n + 'd' + sd + ': ' + r.join(' + ') + (n > 1 ? ' = ' + r.reduce((a, b) => a + b) : '');
+  }
+  if (/^\/flip$/i.test(t)) return '🪙 ' + (Math.random() < .5 ? 'Heads' : 'Tails');
+  return t;
+}
+const TOPICS = { general: 'Welcome to Porch. Be nice, have fun.', gaming: 'What are you playing right now? Try /roll 2d6', memes: 'Pictures and short videos welcome.' };
+
+// ---- conversations: groups ('g:') and friend chats ('f:')
+const convs = {};
+let cur = null;
+const keyOf = n => n.trim().toLowerCase().replace(/\s+/g, '-');
+const dmKey = (a, b) => 'porch-v1-dm-' + [a, b].sort().join('|');
+
+function subscribe(c) {
+  c.node.map().on((m, id) => ingest(c, m));      // history and sync (Gun)
+  listen(c.topic, m => ingest(c, m));            // instant (MQTT)
+  listen(c.topic + '/v', p => gotChunk(c, p));   // short videos (live only)
+}
+async function ingest(c, m) {
+  if (!m || !m.sig || !m.pub || !m.cid) return;
+  try {
+    const v = await SEA.verify(m.sig, m.pub);            // proves who really wrote it
+    if (!v) return;
+    if (v.deleted === true && v.cid === m.cid) {
+      const prior = c.cids.get(m.cid);
+      if (prior && prior.pub !== m.pub) return;
+      if (prior) { prior.deleted = true; prior.t = ''; prior.img = ''; prior.vm = ''; }
+      else c.cids.set(m.cid, {cid:m.cid,pub:m.pub,a:c.kind==='g'?(m.a||'User'):(m.pub===ME.pub?ME.alias:c.name),ts:Number(v.ts)||Date.now(),deleted:true});
+      if (prior) prior.deleted = true;
+      c.list = c.list.filter(x => x.cid !== m.cid);
+      c.list.push({cid:m.cid,pub:m.pub,a:c.kind==='g'?(m.a||'User'):(m.pub===ME.pub?ME.alias:c.name),ts:Number(v.ts)||Date.now(),deleted:true});
+      renderTabs(); if (c === cur) draw();
+      return;
+    }
+    let data;
+    if (c.kind === 'g') { if (typeof v !== 'object' || v.t !== m.t || v.ts !== m.ts || v.img !== m.img || v.vm !== m.vm) return; data = v; }
+    else { data = await SEA.decrypt(v, c.secret); if (!data || typeof data.t !== 'string') return; }   // only the two friends can read it
+    const have = m.cid && c.cids.get(m.cid);
+    if (have) { have.pending = false; have.failed = false; if (data.ts && data.ts !== have.ts) have.ts = data.ts; if (data.t && !have.t) have.t = data.t; }
+    else {
+      const mine = m.pub === ME.pub;
+      const item = { cid: m.cid, t: data.t, ts: Number(data.ts) || Number(m.ts) || Date.now(), pub: m.pub, img: data.img, vm: data.vm, a: c.kind === 'g' ? String(m.a || '').slice(0, 20) : (mine ? ME.alias : c.name) };
+      if (item.cid) c.cids.set(item.cid, item);
+      c.list.push(item);
+      if (!mine && item.ts > c.joined) {
+        if (c !== cur) c.unread++;
+        if ((c !== cur || document.hidden) && (c.kind === 'f' || mentions(item.t))) ping();
+      }
+    }
+    renderTabs(); if (c === cur) { clearTimeout(drawTimer); drawTimer = setTimeout(draw, 80); }
+  } catch (e) {}
+}
+function mkConv(c) {
+  Object.assign(c, { list: [], cids: new Map(), unread: 0, joined: Date.now(), vparts: {}, vdone: {} });
+  convs[c.id] = c; subscribe(c); return c;
+}
+
+function joinGroup(name) {
+  name = name.trim().replace(/\s+/g, ' ');
+  if (!/^[\w -]{2,24}$/.test(name)) return false;
+  const id = 'g:' + keyOf(name);
+  if (!convs[id]) {
+    mkConv({ id, kind: 'g', name, topic: 'porch-v1/g/' + keyOf(name), node: gun.get('porch-v1-grp-' + keyOf(name)) });
+    ls.set('porch_groups', Object.values(convs).filter(c => c.kind === 'g').map(c => c.name));
+  }
+  switchTo(id); return true;
+}
+
+async function openFriend(pub, alias, epub) {
+  const id = 'f:' + pub;
+  if (convs[id]) return;
+  const secret = await SEA.secret(epub, ME.pair); if (!secret) throw new Error('Could not establish private-chat encryption. Please try again.');
+  const c = mkConv({ id, kind: 'f', name: alias, pub, secret, mutual: false, topic: 'porch-v1/d/' + h53(dmKey(ME.pub, pub)), node: gun.get(dmKey(ME.pub, pub)) });
+  gun.get('~' + pub).get('porch').get('friends').get(ME.pub).on(d => { c.mutual = !!(d && d.a); renderTabs(); });
+  renderReqs(); renderTabs();
+}
+
+function findUser(name) {
+  return new Promise(res => {
+    let done = false;
+    const t = setTimeout(() => { if (!done) { done = true; res(null); } }, 7000);
+    gun.get('~@' + name).once(d => {
+      if (done) return; done = true; clearTimeout(t);
+      const k = d && Object.keys(d).find(k => k.charAt(0) === '~' && k.charAt(1) !== '@');
+      res(k ? k.slice(1) : null);
+    });
+  });
+}
+async function sendFriendRequest(pub, hint) {
+  if (!pub || pub === ME.pub) throw new Error('You cannot add yourself.');
+  const existing = await once(user.get('porch').get('friends').get(pub));
+  if (existing && existing.a) {
+    const epub = await once(gun.get('~' + pub).get('epub'));
+    if (epub) { await openFriend(pub, existing.a, epub); switchTo('f:' + pub); }
+    return;
+  }
+  const alias = (await once(gun.get('~' + pub).get('alias'))) || hint || 'Friend';
+  const oldRequest = await once(gun.get('porch-v1-requests').get(pub).get(ME.pub));
+  if (oldRequest && oldRequest.ts) { say('Friend request already sent to ' + alias + '.'); return; }
+  gun.get('porch-v1-requests').get(pub).get(ME.pub).put({ a: ME.alias, ts: Date.now() });
+  shout(inboxTopic(pub), { from: ME.pub, a: ME.alias, ts: Date.now() });
+  say('Friend request sent to ' + alias + '. They need to accept it first.');
+}
+async function befriend(pub, hint) { return sendFriendRequest(pub, hint); }
+async function acceptFriendRequest(pub, hint) {
+  const epub = await once(gun.get('~' + pub).get('epub'));
+  if (!epub) throw new Error('Could not load that user yet. Try again in a moment.');
+  const alias = (await once(gun.get('~' + pub).get('alias'))) || hint || 'Friend';
+  const ts = Date.now();
+  user.get('porch').get('friends').get(pub).put({ a: alias, ts });
+  gun.get('~' + pub).get('porch').get('friends').get(ME.pub).put({ a: ME.alias, ts });
+  gun.get('porch-v1-requests').get(ME.pub).get(pub).put(null);
+  gun.get('porch-v1-inbox-' + ME.pub).get(pub).put(null);
+  delete reqs[pub];
+  await openFriend(pub, alias, epub);
+  switchTo('f:' + pub);
+  renderReqs();
+  say('You and ' + alias + ' are now friends!');
+}
+async function addFriend(name) {
+  name = name.trim().replace(/^@/, '');
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) throw new Error('Usernames are 3 to 20 letters, numbers or underscores.');
+  if (name.toLowerCase() === ME.alias.toLowerCase()) throw new Error('That is you!');
+  const pub = await findUser(name);
+  if (!pub) throw new Error('Could not find "' + name + '". Check the spelling, or try again in a moment.');
+  if (pub === ME.pub) throw new Error('That is you!');
+  await sendFriendRequest(pub, name);
+}
+
+// Incoming requests stay pending until the user explicitly accepts them.
+const reqs = {};
+function renderReqs() {
+  const box = $('reqs'); box.innerHTML = '';
+  Object.keys(reqs).filter(k => !convs['f:' + k]).forEach(k => {
+    const d = document.createElement('div'); d.className = 'req';
+    const s = document.createElement('span'); s.textContent = reqs[k] + ' sent you a friend request'; d.appendChild(s);
+    const y = document.createElement('button'); y.className = 'y'; y.textContent = 'Accept';
+    y.onclick = () => acceptFriendRequest(k, reqs[k]).catch(e => say(e.message));
+    const n = document.createElement('button'); n.textContent = 'Ignore';
+    n.onclick = () => {
+      gun.get('porch-v1-requests').get(ME.pub).get(k).put(null);
+      gun.get('porch-v1-inbox-' + ME.pub).get(k).put(null);
+      delete reqs[k]; renderReqs();
+    };
+    d.appendChild(y); d.appendChild(n); box.appendChild(d);
+  });
+}
+
+// ---- UI
+function switchTo(id) {
+  cur = convs[id]; if (!cur) return; cur.unread = 0;
+  $('title').textContent = cur.kind === 'g' ? '# ' + cur.name.toLowerCase() : '@ ' + cur.name;
+  $('ctopic').textContent = cur.kind === 'g' ? (TOPICS[keyOf(cur.name)] || '') : (cur.mutual ? 'Private · encrypted' : 'Private · waiting for them to accept');
+  $('txt').placeholder = cur.kind === 'g' ? 'Message #' + cur.name.toLowerCase() : 'Message @' + cur.name;
+  renderTabs(); draw(); closeDrawers();
+}
+function renderTabs() {
+  const g = $('chans'), d = $('dms'); g.innerHTML = ''; d.innerHTML = '';
+  Object.values(convs).forEach(c => {
+    const b = h('button', 'ch' + (c === cur ? ' on' : ''));
+    if (c.kind === 'f') { const m = members[c.pub]; b.appendChild(avatar(c.name, m ? m.st : '')); b.firstChild.firstChild.classList.add('sm'); b.appendChild(h('span', 'nm', c.name + (c.mutual ? '' : ' (pending)'))); }
+    else { b.appendChild(h('span', 'hash', '#')); b.appendChild(h('span', 'nm', c.name.toLowerCase())); }
+    if (c.unread) b.appendChild(h('span', 'badge', c.unread));
+    b.onclick = () => switchTo(c.id);
+    (c.kind === 'g' ? g : d).appendChild(b);
+  });
+  if (!d.children.length) d.appendChild(h('small', '', 'No friends yet. Tap + to add one.'));
+  renderMembers(); renderUser();
+}
+$('gf').onsubmit = e => {
+  e.preventDefault();
+  if (joinGroup($('gn').value)) { $('gn').value = ''; $('gf').hidden = true; }
+  else say('Group names are 2 to 24 letters, numbers, spaces or -');
+};
+$('ff').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('ff').querySelector('button'); btn.disabled = true; btn.textContent = 'Looking…';
+  try { await addFriend($('fn').value); $('fn').value = ''; $('ff').hidden = true; }
+  catch (x) { say(x.message); }
+  btn.disabled = false; btn.textContent = 'Add friend';
+};
+
+function draw() {
+  if (!cur) return;
+  cur.list.sort((a, b) => a.ts - b.ts || String(a.cid).localeCompare(String(b.cid)));
+  const box = $('msgs'); box.innerHTML = '';
+  const shown = cur.list.slice(-200);
+  if (!shown.length) box.appendChild(h('div', 'empty', cur.kind === 'g' ? 'Welcome to #' + cur.name.toLowerCase() + '. Be the first to say something.'
+    : 'This is the start of your private chat with ' + cur.name + '. Only you two can read it.' + (cur.mutual ? '' : ' They will see your request when they next open Porch.')));
+  shown.forEach(m => {
+    const mine = m.pub === ME.pub, ment = !mine && mentions(m.t);
+    const r = h('div', 'msg' + (mine ? ' mine' : '') + (ment ? ' ment' : '') + (m.pending ? ' pending' : ''));
+    const av=avatar(m.a,'',m.pub); av.style.cursor='pointer'; av.onclick=()=>showProfile(m.pub,m.a,mine); r.appendChild(av);
+    const b = h('div', 'mb'), hd = h('div', 'mh2'), nm = h('button', 'nm2', m.a);
+    nm.onclick = () => showProfile(m.pub,m.a,mine);
+    hd.appendChild(nm);
+    hd.appendChild(h('time', '', (m.pending ? (m.failed ? 'not delivered yet… ' : 'sending… ') : '') + new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
+    if (mine && !m.pending && !m.deleted) { const del=h('button','delete-msg','Delete'); del.type='button'; del.title='Delete this message'; del.onclick=()=>deleteChatMessage(cur,m); hd.appendChild(del); }
+    b.appendChild(hd);
+    if (m.deleted) b.appendChild(h('p','deleted-note','Message deleted'));
+    else if (m.t) b.appendChild(h('p', '', m.t));
+    if (m.img && /^data:image\//.test(m.img)) { const i = h('img', 'pic'); i.src = m.img; i.alt = 'picture'; i.onclick = () => i.classList.toggle('big'); b.appendChild(i); }
+    if (m.vm) {
+      const u = cur.vdone[m.vm.split('|')[0]];
+      if (u && /^data:video\//.test(u)) { const v = h('video', 'pic'); v.src = u; v.controls = true; v.playsInline = true; b.appendChild(v); }
+      else b.appendChild(h('div', 'vwait', '🎞 Short video. It shows up if you were online when it was sent.'));
+    }
+    r.appendChild(b); box.appendChild(r);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+
+
+async function deleteChatMessage(c,m){
+  if(!c||!m||m.pub!==ME.pub||!confirm('Delete this message for everyone?'))return;
+  const body={deleted:true,cid:m.cid,ts:Date.now()};
+  try{
+    const msg={pub:ME.pub,a:ME.alias,cid:m.cid,sig:await SEA.sign(body,ME.pair)};
+    c.node.get(m.cid).put(msg);
+    shout(c.topic,msg);
+    c.list=c.list.filter(x=>x.cid!==m.cid);
+    c.list.push({cid:m.cid,pub:ME.pub,a:ME.alias,ts:body.ts,deleted:true});
+    c.cids.delete(m.cid); if(c===cur)draw();
+  }catch(e){say('Could not delete that message. Check your connection.');}
+}
+
+let last = 0;
+$('send').onsubmit = async e => {
+  e.preventDefault();
+  let t = $('txt').value.trim(); const now = Date.now();
+  if ((!t && !pend) || now - last < 400 || !cur) return;
+  last = now; $('txt').value = ''; t = slash(t);
+  const c = cur, cid = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)), a = pend; pend = null; showPrev();
+  const body = { t, ts: now };
+  if (a && a.img) body.img = a.img;
+  if (a && a.video) { const n = Math.ceil(a.video.length / 60000); body.vm = cid + '|' + n; c.vdone[cid] = a.video; }
+  const item = { cid, t, ts: now, pub: ME.pub, a: ME.alias, pending: true, img: body.img, vm: body.vm };
+  c.cids.set(cid, item); c.list.push(item); draw();         // show it instantly
+  let msg;
+  if (c.kind === 'g') {
+    const sig = await SEA.sign(body, ME.pair);
+    msg = Object.assign({}, body, { pub: ME.pub, a: ME.alias, sig, cid });
+  } else {
+    const enc = await SEA.encrypt(body, c.secret);
+    msg = { pub: ME.pub, sig: await SEA.sign(enc, ME.pair), cid };
+  }
+  // Use the message ID as its permanent Gun key. This keeps each message
+  // addressable in chat history instead of relying on a newly generated set() key.
+  shout(c.topic, msg);
+  c.node.get(cid).put(msg, ack => {
+    if (ack && ack.err) {
+      item.failed = true;
+      if (c === cur) draw();
+      say('Message could not be saved. Check your connection and try again.');
+      return;
+    }
+    item.pending = false;
+    item.failed = false;
+    if (c === cur) draw();
+  });
+  if (body.vm) sendChunks(c, a.video, cid, +body.vm.split('|')[1]);
+  setTimeout(() => {
+    if (item.pending) {
+      item.failed = true;
+      if (c === cur) draw();
+    }
+  }, 10000);
+};
+
+// ---- logged in
+gun.on('auth', () => {
+  ls.set('porch_login_failures', 0);
+  ME = { alias: pendingAlias || user.is.alias || 'me', pub: user.is.pub, pair: user._.sea };
+  gun.get('~'+ME.pub).get('porch').get('profile').on(d=>{ if(d && typeof d==='object'){ profileCache[ME.pub]=d; renderUser(); } });
+  // Publish this account's username mapping so future signups can reject it,
+  // including attempts that differ only by letter case.
+  gun.get('porch').get('usernames').get(ME.alias.toLowerCase()).put({ alias: ME.alias, pub: ME.pub });
+  if (remember && ME.pair) ls.set('porch_session', { alias: ME.alias, pair: ME.pair });
+  else ls.del('porch_session'); // never leave a previous account's session behind
+  if (authTimer) { clearTimeout(authTimer); authTimer = null; }
+  $('auth').hidden = true; $('app').hidden = false;
+  $('p').value = ''; netUi();
+  if (started) { renderUser(); return; }
+  started = true;
+  loadMyServers();
+  // Show direct server invitations sent to this account's username.
+  user.get('porch').get('serverInvites').map().on((invite, token) => {
+    if (!invite || !invite.serverId || (invite.expires && Date.now() > invite.expires)) return;
+    const box=$('reqs');
+    if (box.querySelector('[data-server-invite="'+token+'"]')) return;
+    const row=h('div','req'); row.dataset.serverInvite=token;
+    row.appendChild(h('span','',invite.from+' invited you to '+invite.serverName));
+    const accept=h('button','y','Accept'); accept.onclick=()=>redeemInvite(token);
+    const ignore=h('button','','Ignore'); ignore.onclick=()=>{row.remove();user.get('porch').get('serverInvites').get(token).put(null);};
+    row.appendChild(accept);row.appendChild(ignore);box.appendChild(row);
+  });
+  // Always restore the built-in channels on every fresh login.
+  // Build them directly before restoring custom channels so an old or empty
+  // localStorage group list cannot make Gaming disappear.
+  const base = ['General', 'Gaming', 'Memes'];
+  base.forEach(name => {
+    const id = 'g:' + keyOf(name);
+    if (!convs[id]) {
+      mkConv({ id, kind: 'g', name, topic: 'porch-v1/g/' + keyOf(name), node: gun.get('porch-v1-grp-' + keyOf(name)) });
+    }
+  });
+  const savedGroups = ls.get('porch_groups', []);
+  savedGroups.filter(n => !base.some(x => x.toLowerCase() === String(n).toLowerCase())).forEach(joinGroup);
+  ls.set('porch_groups', [...base, ...Object.values(convs).filter(c => c.kind === 'g' && !base.some(x => x.toLowerCase() === c.name.toLowerCase())).map(c => c.name)]);
+  switchTo('g:general');
+  renderTabs();
+  renderUser();
+  [1500, 5000, 12000].forEach(t => setTimeout(beat, t));
+  // my friends
+  user.get('porch').get('friends').map().on(async (d, key) => {
+    if (!d || !d.a || convs['f:' + key]) return;
+    const epub = await once(gun.get('~' + key).get('epub'));
+    if (epub) openFriend(key, d.a, epub);
+  });
+  // people who added me
+  const ign = new Set(ls.get('porch_ign', []));
+  const gotReq = async (key, suppliedAlias) => {
+    if (!key || key === ME.pub || ign.has(key) || convs['f:' + key]) return;
+    const alias = suppliedAlias || (await once(gun.get('~' + key).get('alias'))) || 'Someone';
+    reqs[key] = String(alias).slice(0, 20);
+    renderReqs();
+  };
+  gun.get('porch-v1-requests').get(ME.pub).map().on((d, key) => {
+    if (d && d.ts) gotReq(key, d.a);
+    else { delete reqs[key]; renderReqs(); }
+  });
+  // Compatibility with friend requests sent by older Porch versions.
+  gun.get('porch-v1-inbox-' + ME.pub).map().on((d, key) => { if (d && d.ts) gotReq(key); });
+  listen(inboxTopic(ME.pub), d => gotReq(d && d.from, d && d.a));
+});
+
+
+
+
+// ---- Private server invitations (Porch v2)
+// Server membership and invite records are stored on the Gun relay. Invite links are bearer links:
+// anyone who obtains an active link may redeem it. Do not treat this client-side feature as a
+// substitute for server-side authorization; the public relay cannot enforce owner permissions.
+const porchServers = {};
+let activeServer = '';
+const serverRoot = () => gun.get('porch-v2-servers');
+const randomToken = (n=24) => { const a=new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(x=>x.toString(16).padStart(2,'0')).join(''); };
+function serverModal(title, body) {
+  const m=$('modal'); m.hidden=false; m.innerHTML='';
+  const box=h('div','mbox server-card');
+  box.innerHTML='<div class="mhd">'+title+' <button class="x" id="svx">✕</button></div>'+body;
+  m.appendChild(box); box.querySelector('#svx').onclick=()=>m.hidden=true; return box;
+}
+function paintServers(){
+  const rail=$('serverRail'); if(!rail||!ME)return; rail.innerHTML='';
+  Object.values(porchServers).forEach(s=>{
+    const b=h('button','server-icon'+(activeServer===s.id?' active':''));
+    if(s.icon){const im=h('img');im.src=s.icon;im.alt=s.name;b.appendChild(im);}else b.textContent=(s.name||'S').slice(0,1).toUpperCase();
+    b.title=s.name+' · '+(s.visibility==='public'?'Public':'Private')+' server'; b.onclick=()=>openServerPanel(s.id); rail.appendChild(b);
+  });
+}
+// Keep the signed-in user's server membership index live. Reading the whole
+// Gun map once can return before all child records arrive, which made servers
+// appear to vanish after a page refresh.
+const serverMembershipListeners = new Set();
+function loadMyServers(){
+  if(!ME)return;
+  user.get('porch').get('servers').map().on((membership,id)=>{
+    if(!id)return;
+    if(!membership){
+      delete porchServers[id];
+      paintServers();
+      return;
+    }
+    if(serverMembershipListeners.has(id))return;
+    serverMembershipListeners.add(id);
+    // Subscribe to the server record so it can arrive after the membership
+    // index, rather than relying on a single possibly-early read.
+    serverRoot().get(id).on(data=>{
+      if(data && data.deleted){delete porchServers[id];user.get('porch').get('servers').get(id).put(null);paintServers();return;}
+      if(data && data.owner){
+        porchServers[id]=Object.assign({id},data);
+      }else if(data===null){
+        // Keep the membership index; the server record may still be syncing.
+        return;
+      }
+      paintServers();
+    });
+  });
+  paintServers();
+}
+function createServerUI(){
+  const b=serverModal('CREATE OR DISCOVER SERVERS',`<h4>Create a server</h4><label>Server name<input id="svname" maxlength="32" placeholder="My server"></label><label>Server picture<input id="sviconfile" type="file" accept="image/*"></label><img id="sviconpreview" class="server-icon-preview" alt="Server picture preview" hidden><label>Server visibility<select id="svvisibility"><option value="private" selected>Private — invite only</option><option value="public">Public — anyone can find and join</option></select></label><p class="mut">Server picture limit: 2 MB.</p><div class="btnrow"><button class="primary" id="svcreate">Create server</button></div><hr><h4>Find public servers</h4><input id="svsearch" placeholder="Search public servers by name…" autocomplete="off"><div id="svpublicresults" class="public-server-results"><div class="empty">Type to search public servers.</div></div><hr><h4>Join with private invite link</h4><input id="svlink" placeholder="Paste a Porch invite link"><button id="svjoin" class="primary">Join private server</button>`);
+  let serverIcon='';
+  b.querySelector('#sviconfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')){say('Choose an image file.');return;}if(f.size>2*1024*1024){say('Server pictures must be 2 MB or smaller.');e.target.value='';return;}try{serverIcon=await readURL(f);const im=b.querySelector('#sviconpreview');im.src=serverIcon;im.hidden=false;}catch(err){say('Could not read that picture.');}};
+  b.querySelector('#svcreate').onclick=async()=>{
+    const name=b.querySelector('#svname').value.trim(), icon=serverIcon, visibility=b.querySelector('#svvisibility').value;
+    if(name.length<2)return say('Server name must be at least 2 characters.');
+    const id=randomToken(12), data={id,name,icon,owner:ME.pub,ownerName:ME.alias,created:Date.now(),visibility};
+    b.querySelector('#svcreate').disabled=true; b.querySelector('#svcreate').textContent='Creating…';
+    serverRoot().get(id).put(data); serverRoot().get(id).get('members').get(ME.pub).put({pub:ME.pub,alias:ME.alias,role:'owner',joined:Date.now()}); user.get('porch').get('servers').get(id).put({joined:Date.now(),role:'owner'});
+    if(visibility==='public')gun.get('porch-v2-public-directory').get(id).put({id,name,icon,ownerName:ME.alias,created:data.created,visibility:'public'});
+    porchServers[id]=data; activeServer=id; paintServers(); b.remove();
+    if(visibility==='private')createInviteUI(id);else openServerPanel(id);
+    say(visibility==='public'?'Public server created and listed in search.':'Private server created. Create an invite link to add people.');
+  };
+  b.querySelector('#svjoin').onclick=()=>redeemInvite(b.querySelector('#svlink').value.trim());
+  const results=b.querySelector('#svpublicresults');
+  let publicCache={};
+  gun.get('porch-v2-public-directory').map().on((d,key)=>{if(d&&d.visibility==='public'&&d.id)publicCache[key]=d;else delete publicCache[key];renderPublicServers();});
+  function renderPublicServers(){
+    if(!results.isConnected)return;
+    const q=b.querySelector('#svsearch').value.trim().toLowerCase();
+    const matches=Object.values(publicCache).filter(x=>!q||String(x.name||'').toLowerCase().includes(q)).sort((a,c)=>(c.created||0)-(a.created||0)).slice(0,40);
+    results.innerHTML='';
+    if(!q){results.appendChild(h('div','empty','Type a server name to search.'));return;}
+    if(!matches.length){results.appendChild(h('div','empty','No public servers found.'));return;}
+    matches.forEach(s=>{
+      const row=h('div','public-server-item');
+      if(s.icon){const im=h('img','server-icon-preview');im.src=s.icon;im.alt='';im.style.cssText='width:38px;height:38px;margin:0';row.appendChild(im);}else row.appendChild(h('div','server-icon',''+String(s.name||'S').slice(0,1).toUpperCase()));
+      const info=h('div','server-result-name');info.appendChild(h('b','',s.name||'Public server'));info.appendChild(h('small','',`Public · by ${s.ownerName||'Porch user'}`));row.appendChild(info);
+      const join=h('button','primary','Join');join.type='button';join.onclick=()=>joinPublicServer(s.id);row.appendChild(join);results.appendChild(row);
+    });
+  }
+  async function joinPublicServer(id){
+    const s=await once(serverRoot().get(id));
+    if(!s||s.visibility!=='public')return say('This public server is no longer available.');
+    const ban=await once(serverRoot().get(id).get('bans').get(ME.pub));if(ban&&ban.banned)return say('You are banned from this server.');
+    user.get('porch').get('servers').get(id).put({joined:Date.now(),role:s.owner===ME.pub?'owner':'member'});
+    serverRoot().get(id).get('members').get(ME.pub).put({pub:ME.pub,alias:ME.alias,role:s.owner===ME.pub?'owner':'member',joined:Date.now()});
+    porchServers[id]=Object.assign({id},s);activeServer=id;paintServers();b.remove();say('Joined '+s.name+'!');openServerPanel(id);
+  }
+  b.querySelector('#svsearch').oninput=renderPublicServers;
+}
+function createInviteUI(id){
+  const s=porchServers[id]; if(!s)return;
+  const b=serverModal('INVITE TO '+s.name.toUpperCase(),`<p class="mut">Invite a Porch username or create a shareable invite link.</p><label>Porch username<input id="svuser" maxlength="20" placeholder="Username"></label><button id="svusergo" class="primary">Send invite</button><hr><h4>Invite link</h4><label>Link expires<select id="svexpiry"><option value="86400000">After 1 day</option><option value="604800000" selected>After 7 days</option><option value="2592000000">After 30 days</option><option value="0">Never</option></select></label><label>Maximum uses<select id="svuses"><option value="1">1 use</option><option value="5">5 uses</option><option value="10">10 uses</option><option value="0" selected>Unlimited</option></select></label><div class="btnrow"><button id="svmake" class="primary">Generate link</button></div><input id="svout" readonly placeholder="Your invite link will appear here"><div class="btnrow"><button id="svcopy">Copy link</button><button id="svrevoke">Revoke latest link</button></div><p class="mut" id="svstatus"></p>`);
+  let latest='';
+  b.querySelector('#svmake').onclick=()=>{
+    const token=randomToken(), expires=Number(b.querySelector('#svexpiry').value), maxUses=Number(b.querySelector('#svuses').value);
+    const inv={serverId:id,created:Date.now(),expires:expires?Date.now()+expires:0,maxUses,uses:0,createdBy:ME.pub};
+    gun.get('porch-v2-invites').get(token).put(inv);
+    latest=token; const url=location.origin+location.pathname+'#invite='+token;
+    b.querySelector('#svout').value=url; b.querySelector('#svstatus').textContent='Link generated. Anyone who has this link can redeem it while it is valid.';
+  };
+  b.querySelector('#svcopy').onclick=()=>{const v=b.querySelector('#svout').value;if(!v)return say('Generate a link first.');navigator.clipboard?.writeText(v).then(()=>say('Invite link copied!')).catch(()=>say('Copy failed. Select and copy the link manually.'));};
+  b.querySelector('#svrevoke').onclick=()=>{if(!latest)return say('Generate a link first.');gun.get('porch-v2-invites').get(latest).put(null);latest='';b.querySelector('#svout').value='';b.querySelector('#svstatus').textContent='Latest invite link revoked.';};
+  b.querySelector('#svusergo').onclick=async()=>{
+    const name=b.querySelector('#svuser').value.trim().replace(/^@/,'');
+    try{const pub=await findUser(name);if(!pub)throw Error('Username not found.');
+      const token=randomToken(), inv={serverId:id,created:Date.now(),expires:Date.now()+7*86400000,maxUses:1,uses:0,createdBy:ME.pub,target:pub};
+      gun.get('porch-v2-invites').get(token).put(inv);
+      // Direct invite notification is private to the target account path only by convention on this public relay.
+      gun.get('~'+pub).get('porch').get('serverInvites').get(token).put({serverId:id,serverName:s.name,from:ME.alias,fromPub:ME.pub,expires:inv.expires});
+      b.querySelector('#svstatus').textContent='Invite sent to @'+name+'. They must open the invite and accept.';
+    }catch(e){say(e.message||'Could not send invite.');}
+  };
+}
+async function redeemInvite(raw){
+  let token=raw;
+  try{if(raw.includes('#'))token=new URL(raw,location.href).hash.split('invite=')[1]||'';token=decodeURIComponent(token).trim();}catch(e){}
+  token=token.split('&')[0]; if(!/^[a-f0-9]{48}$/.test(token))return say('That invite link does not look valid.');
+  const inv=await once(gun.get('porch-v2-invites').get(token));
+  if(!inv||!inv.serverId)return say('Invite not found or has been revoked.');
+  if(inv.expires&&Date.now()>inv.expires)return say('This invite has expired.');
+  if(inv.maxUses&&Number(inv.uses||0)>=inv.maxUses)return say('This invite has reached its maximum uses.');
+  if(inv.target&&inv.target!==ME.pub)return say('This invite was created for a different username.');
+  const s=await once(serverRoot().get(inv.serverId)); if(!s||!s.owner)return say('Server no longer exists.');
+  const old=await once(user.get('porch').get('servers').get(inv.serverId));
+  const ban=await once(serverRoot().get(inv.serverId).get('bans').get(ME.pub)); if(ban&&ban.banned)return say('You are banned from this server.');
+  if(!old){user.get('porch').get('servers').get(inv.serverId).put({joined:Date.now(),role:'member'});serverRoot().get(inv.serverId).get('members').get(ME.pub).put({pub:ME.pub,alias:ME.alias,role:'member',joined:Date.now()});}
+  inv.uses=Number(inv.uses||0)+1; gun.get('porch-v2-invites').get(token).put(inv);
+  porchServers[inv.serverId]=Object.assign({id:inv.serverId},s); activeServer=inv.serverId; paintServers();
+  const m=$('modal');m.hidden=true;history.replaceState(null,'',location.pathname+location.search);
+  say('You joined '+s.name+'! Server membership saved.'); openServerPanel(inv.serverId);
+}
+const serverChatCache = {};
+const serverChatStarted = new Set();
+let openServerChatId = '';
+function drawServerChat(id){
+  const box=$('svchatlog');
+  if(!box || openServerChatId!==id)return;
+  const list=Object.values(serverChatCache[id]||{}).sort((a,b)=>a.ts-b.ts||a.cid.localeCompare(b.cid));
+  box.innerHTML='';
+  if(!list.length){box.appendChild(h('div','empty','No messages yet. Start the conversation!'));return;}
+  list.slice(-250).forEach(m=>{
+    const row=h('div','server-chat-msg'+(m.pub===ME.pub?' mine':''));
+    row.appendChild(h('b','',m.a||'User'));
+    row.appendChild(h('time','',new Date(m.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})));
+    if(m.pub===ME.pub&&!m.deleted){const del=h('button','server-delete','Delete');del.type='button';del.onclick=()=>deleteServerMessage(id,m);row.appendChild(del);}
+    row.appendChild(h('p',m.deleted?'deleted-note':'',m.deleted?'Message deleted':m.t)); box.appendChild(row);
+  });
+  box.scrollTop=box.scrollHeight;
+}
+function startServerChat(id){
+  if(serverChatStarted.has(id))return;
+  serverChatStarted.add(id); serverChatCache[id]={};
+  serverRoot().get(id).get('messages').map().on(async(m,key)=>{
+    if(!m||!m.sig||!m.pub||!m.cid||(!m.t&&m.deleted!==true)||m.serverId!==id)return;
+    try{
+      const body=await SEA.verify(m.sig,m.pub);
+      if(!body||body.serverId!==id||body.cid!==m.cid)return;
+      if(body.deleted===true){serverChatCache[id][m.cid]={cid:m.cid,pub:m.pub,a:String(m.a||'User').slice(0,20),deleted:true,ts:Number(body.ts)||Date.now()};}
+      else {
+        if(body.t!==m.t||body.ts!==m.ts)return;
+        serverChatCache[id][m.cid]={cid:m.cid,pub:m.pub,a:String(m.a||'User').slice(0,20),t:String(m.t).slice(0,1000),ts:Number(m.ts)||Date.now()};
+      }
+      drawServerChat(id);
+    }catch(e){}
+  });
+}
+async function sendServerMessage(id){
+  const input=$('svchatinput'); if(!input)return;
+  const t=input.value.trim(); if(!t)return;
+  if(t.length>1000)return say('Server messages must be 1,000 characters or less.');
+  const member=await once(serverRoot().get(id).get('members').get(ME.pub));
+  const server=porchServers[id];
+  const ban=await once(serverRoot().get(id).get('bans').get(ME.pub));
+  if(ban&&ban.banned)return say('You are banned from this server.');
+  if(!member && (!server||server.owner!==ME.pub))return say('You are not a member of this server.');
+  const send=$('svchatsend'); if(send)send.disabled=true;
+  const cid=crypto.randomUUID?crypto.randomUUID():randomToken(8), body={serverId:id,cid,t,ts:Date.now()};
+  try{
+    const sig=await SEA.sign(body,ME.pair);
+    const msg={...body,pub:ME.pub,a:ME.alias,sig};
+    await new Promise((resolve,reject)=>serverRoot().get(id).get('messages').get(cid).put(msg,ack=>ack&&ack.err?reject(new Error(ack.err)):resolve()));
+    input.value='';
+  }catch(e){say('Could not send that server message. Check your connection.');}
+  finally{if(send)send.disabled=false;input.focus();}
+}
+
+async function deleteServerMessage(id,m){
+  if(!m||m.pub!==ME.pub||!confirm('Delete this server message for everyone?'))return;
+  const body={serverId:id,cid:m.cid,deleted:true,ts:Date.now()};
+  try{
+    const msg={...body,pub:ME.pub,a:ME.alias,sig:await SEA.sign(body,ME.pair)};
+    await new Promise((resolve,reject)=>serverRoot().get(id).get('messages').get(m.cid).put(msg,ack=>ack&&ack.err?reject(new Error(ack.err)):resolve()));
+    serverChatCache[id][m.cid]={cid:m.cid,pub:ME.pub,a:ME.alias,deleted:true,ts:body.ts};drawServerChat(id);
+  }catch(e){say('Could not delete that server message. Check your connection.');}
+}
+
+const serverChannelListeners = new Set();
+let activeServerChannel = 'general';
+function channelNode(id, channelId){return serverRoot().get(id).get('channelMessages').get(channelId);}
+async function openServerPanel(id, wantedChannel='general'){
+  const s=porchServers[id];if(!s)return;
+  const deletedRecord=await once(serverRoot().get(id).get('deleted'));if(deletedRecord){delete porchServers[id];user.get('porch').get('servers').get(id).put(null);paintServers();return say('This server has been deleted.');}
+  activeServer=id;paintServers();
+  const owner=s.owner===ME.pub;
+  const membership=await once(serverRoot().get(id).get('members').get(ME.pub));
+  const banState=await once(serverRoot().get(id).get('bans').get(ME.pub));
+  if(s.deleted)return say('This server has been deleted.');
+  if(banState&&banState.banned)return say('You are banned from this server.');
+  if(!owner&&!membership)return say('You are not a member of this server.');
+  const esc=x=>String(x||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let channels=await once(serverRoot().get(id).get('channels'))||{};
+  if(!Object.values(channels).some(c=>c&&c.id)){
+    const general={id:'general',name:'general',created:Date.now(),createdBy:ME.pub};
+    serverRoot().get(id).get('channels').get('general').put(general);channels={general};
+  }
+  const channelIds=()=>Object.values(channels).filter(c=>c&&c.id&&!c.deleted).sort((a,b)=>(a.created||0)-(b.created||0)).map(c=>c.id);
+  let selected=channels[wantedChannel]&&!channels[wantedChannel].deleted?wantedChannel:channelIds()[0]||'general';
+  const b=serverModal(esc(s.name).toUpperCase(),`<div style="display:flex;gap:12px;align-items:center">${s.icon?'<img class="server-icon-preview" style="margin:0" src="'+s.icon+'" alt="">':'<div class="server-icon" style="width:54px;height:54px;display:grid;place-items:center;font-size:22px">'+esc(s.name.slice(0,1).toUpperCase())+'</div>'}<div><b>${esc(s.name)}</b><p class="mut">${s.visibility==='public'?'🌐 Public server':'🔒 Private server'}</p><small>${owner?'OWNER':'MEMBER'}</small></div></div><div class="btnrow"><button id="svinvite" class="primary">＋ Invite people</button>${owner?'<button id="svrefresh">Refresh members</button><button id="svdelete" class="server-danger">Delete server</button>':''}<button id="svleave" class="server-danger">Leave server</button><button id="svclose">Close</button></div><div class="server-layout"><aside class="server-channel-side"><h4>TEXT CHANNELS</h4><div id="svchannels" class="server-channel-list"></div>${owner?'<div class="server-channel-tools"><button id="svaddchannel" class="primary">＋ Create channel</button></div>':''}<hr><h4>MEMBERS</h4><div id="svmembers" class="server-members">Loading…</div></aside><section class="server-main"><h3 id="svchanneltitle"># ${esc(channels[selected]?.name||'general')}</h3><div class="server-chat-wrap"><div id="svchatlog" class="server-chat-log"><div class="empty">Loading messages…</div></div><form id="svchatform" class="server-chat-send"><input id="svchatinput" maxlength="1000" autocomplete="off" placeholder="Message #${esc(channels[selected]?.name||'general')}"><button id="svchatsend" type="submit">Send</button></form></div></section></div><p class="mut">Channel and member controls are scoped to this server. This prototype uses a public relay, so client-side controls are not secure server-enforced permissions.</p>`);
+  b.classList.add('chatting');
+  openServerChatId=id+':'+selected;
+  let pendingReplyTo='';
+  function drawChannelMessages(channelId){
+    const box=b.querySelector('#svchatlog');if(!box||selected!==channelId)return;
+    const list=Object.values(serverChatCache[id+':'+channelId]||{}).sort((a,c)=>a.ts-c.ts||a.cid.localeCompare(c.cid));box.innerHTML='';
+    if(!list.length){box.appendChild(h('div','empty','No messages yet. Start the conversation!'));return;}
+    list.slice(-250).forEach(m=>{const row=h('div','server-chat-msg'+(m.pub===ME.pub?' mine':''));row.appendChild(h('b','',m.a||'User'));row.appendChild(h('time','',new Date(m.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})));if(m.replyTo){const quoted=list.find(x=>x.cid===m.replyTo);row.appendChild(h('div','server-pinned','↳ Replying to '+(quoted?quoted.a:'a message')));}if(m.pinned&&!m.deleted)row.appendChild(h('div','server-pinned','📌 Pinned message'));row.appendChild(h('p',m.deleted?'deleted-note':'',m.deleted?'Message deleted':m.t));if(!m.deleted){const tools=h('div','server-msg-tools');const reply=h('button','','↩ Reply');reply.type='button';reply.onclick=()=>{pendingReplyTo=m.cid;const input=b.querySelector('#svchatinput');input.placeholder='Replying to '+m.a+' — write a message…';input.focus();};tools.appendChild(reply);if(m.pub===ME.pub){const pin=h('button','',m.pinned?'Unpin':'📌 Pin');pin.type='button';pin.onclick=()=>setChannelPinned(id,channelId,m,!m.pinned);tools.appendChild(pin);}if(m.pub===ME.pub){const del=h('button','server-delete','Delete');del.type='button';del.onclick=()=>deleteChannelMessage(id,channelId,m);tools.appendChild(del);}row.appendChild(tools);const reacts=h('div','server-reactions');['👍','❤️','😂','🎉'].forEach(emoji=>{const rb=h('button','',emoji);rb.type='button';rb.onclick=()=>toggleChannelReaction(id,channelId,m.cid,emoji);reacts.appendChild(rb);});row.appendChild(reacts);refreshChannelReactions(id,channelId,m.cid,reacts);}box.appendChild(row);});box.scrollTop=box.scrollHeight;
+  }
+  function startChannel(channelId){
+    const key=id+':'+channelId;if(serverChannelListeners.has(key))return;serverChannelListeners.add(key);serverChatCache[key]={};
+    channelNode(id,channelId).map().on(async(m)=>{if(!m||!m.sig||!m.pub||!m.cid||m.serverId!==id||m.channelId!==channelId)return;try{const body=await SEA.verify(m.sig,m.pub);if(!body||body.serverId!==id||body.channelId!==channelId||body.cid!==m.cid)return;if(body.deleted===true)serverChatCache[key][m.cid]={cid:m.cid,pub:m.pub,a:String(m.a||'User').slice(0,20),deleted:true,ts:Number(body.ts)||Date.now()};else if(body.t===m.t&&body.ts===m.ts)serverChatCache[key][m.cid]={cid:m.cid,pub:m.pub,a:String(m.a||'User').slice(0,20),t:String(m.t).slice(0,1000),ts:Number(m.ts)||Date.now(),replyTo:body.replyTo||'',pinned:!!body.pinned};drawChannelMessages(channelId);}catch(e){}});
+  }
+  function renderChannels(){const list=b.querySelector('#svchannels');if(!list)return;list.innerHTML='';channelIds().forEach(cid=>{const c=channels[cid],wrap=h('div','server-channel-row');wrap.style.display='flex';wrap.style.gap='4px';const btn=h('button','server-channel-btn'+(selected===cid?' active':''),'# '+c.name);btn.type='button';btn.style.flex='1';btn.onclick=()=>{selected=cid;openServerPanel(id,cid);};wrap.appendChild(btn);if(owner){const rename=h('button','','✎');rename.type='button';rename.title='Rename channel';rename.onclick=()=>{const v=prompt('New channel name:',c.name);if(!v)return;const clean=v.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-').replace(/-+/g,'-').slice(0,24);if(!clean)return say('Invalid channel name.');if(channelIds().some(x=>x!==cid&&channels[x].name===clean))return say('That channel already exists.');c.name=clean;serverRoot().get(id).get('channels').get(cid).put(c);openServerPanel(id,cid);};wrap.appendChild(rename);const del=h('button','server-danger','×');del.type='button';del.title='Delete channel';del.onclick=()=>{if(channelIds().length<=1)return say('A server must keep at least one text channel.');if(!confirm('Delete #'+c.name+' and its channel history?'))return;c.deleted=true;serverRoot().get(id).get('channels').get(cid).put({deleted:true,deletedAt:Date.now()});openServerPanel(id,selected===cid?(channelIds().find(x=>x!==cid)||'general'):selected);};wrap.appendChild(del);}list.appendChild(wrap);});}
+  function switchChannel(){openServerChatId=id+':'+selected;const c=channels[selected];b.querySelector('#svchanneltitle').textContent='# '+c.name;b.querySelector('#svchatinput').placeholder='Message #'+c.name;renderChannels();startChannel(selected);drawChannelMessages(selected);}
+  async function renderMembers(){const box=b.querySelector('#svmembers');if(!box)return;box.textContent='Loading members…';const data=await once(serverRoot().get(id).get('members'))||{};box.innerHTML='';const entries=Object.entries(data).filter(([pub,m])=>m&&m.pub);if(!entries.some(([pub])=>pub===ME.pub)&&owner)entries.unshift([ME.pub,{pub:ME.pub,alias:ME.alias,role:'owner'}]);if(!entries.length){box.textContent='No member records yet.';return;}for(const [pub,m] of entries){const row=h('div','server-member');row.appendChild(avatar(m.alias||'User','',pub));const name=h('div','member-name');name.appendChild(h('b','',m.alias||'User'));name.appendChild(h('small','',m.role==='owner'?'👑 Owner':(m.serverRole||'member').replace(/^./,x=>x.toUpperCase())));row.appendChild(name);if(owner&&pub!==ME.pub){const roleSel=h('select','');['member','moderator','admin'].forEach(r=>{const opt=document.createElement('option');opt.value=r;opt.textContent=r[0].toUpperCase()+r.slice(1);roleSel.appendChild(opt);});roleSel.value=m.serverRole||'member';roleSel.title='Assign server role';roleSel.onchange=()=>{serverRoot().get(id).get('members').get(pub).put({...m,serverRole:roleSel.value});say('Server role updated.');renderMembers();};row.appendChild(roleSel);const ban=await once(serverRoot().get(id).get('bans').get(pub));const btn=h('button','',ban&&ban.banned?'Unban':'Ban');btn.onclick=()=>{if(ban&&ban.banned){serverRoot().get(id).get('bans').get(pub).put({banned:false,by:ME.pub,at:Date.now()});say('Member unbanned from this server.');}else{serverRoot().get(id).get('bans').get(pub).put({banned:true,by:ME.pub,at:Date.now()});serverRoot().get(id).get('members').get(pub).put(null);user.get('porch').get('servers').get(id).put(null);say('Member banned from this server only.');}renderMembers();};row.appendChild(btn);}box.appendChild(row);}}
+  b.querySelector('#svinvite').onclick=()=>createInviteUI(id);b.querySelector('#svclose').onclick=()=>{$('modal').hidden=true;openServerChatId='';};
+  b.querySelector('#svleave').onclick=async()=>{if(!confirm('Leave '+s.name+'? You can rejoin later if it is public or you get another invite.'))return;if(owner){const members=await once(serverRoot().get(id).get('members'))||{};const next=Object.entries(members).filter(([pub,m])=>pub!==ME.pub&&m&&m.pub).sort((a,c)=>(a[1].joined||0)-(c[1].joined||0))[0];if(next){const [nextPub,nextMember]=next;serverRoot().get(id).get('owner').put(nextPub);serverRoot().get(id).get('members').get(nextPub).put({...nextMember,role:'owner'});serverRoot().get(id).get('ownerName').put(nextMember.alias||'Porch user');}else{if(!confirm('You are the last member. Leaving will delete this server. Continue?'))return;s.deleted=true;serverRoot().get(id).get('deleted').put({by:ME.pub,at:Date.now()});serverRoot().get(id).get('owner').put(null);gun.get('porch-v2-public-directory').get(id).put(null);}}serverRoot().get(id).get('members').get(ME.pub).put(null);user.get('porch').get('servers').get(id).put(null);delete porchServers[id];activeServer='';paintServers();$('modal').hidden=true;openServerChatId='';say(owner?'You left the server. Ownership was transferred to the next member.':'You left the server.');};
+  if(owner)b.querySelector('#svdelete').onclick=()=>{if(!confirm('Delete '+s.name+' for everyone? This cannot be undone.'))return;s.deleted=true;serverRoot().get(id).get('deleted').put({by:ME.pub,at:Date.now()});serverRoot().get(id).get('owner').put(null);gun.get('porch-v2-public-directory').get(id).put(null);user.get('porch').get('servers').get(id).put(null);delete porchServers[id];activeServer='';paintServers();$('modal').hidden=true;openServerChatId='';say('Server deletion requested.');};
+  b.querySelector('#svchatform').onsubmit=async e=>{e.preventDefault();const input=b.querySelector('#svchatinput'),t=input.value.trim();if(!t)return;if(t.length>1000)return say('Messages must be 1,000 characters or less.');const cid=randomToken(10),body={serverId:id,channelId:selected,cid,t,ts:Date.now(),replyTo:pendingReplyTo||'',pinned:false};try{const sig=await SEA.sign(body,ME.pair);const msg={...body,pub:ME.pub,a:ME.alias,sig};await new Promise((resolve,reject)=>channelNode(id,selected).get(cid).put(msg,ack=>ack&&ack.err?reject(Error(ack.err)):resolve()));input.value='';pendingReplyTo='';input.placeholder='Message #'+channels[selected].name;}catch(e){say('Could not send the channel message.');}};
+  if(owner){b.querySelector('#svaddchannel').onclick=()=>{const name=prompt('New text channel name (letters, numbers, hyphens):');if(!name)return;const clean=name.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-').replace(/-+/g,'-').slice(0,24);if(!clean)return say('Enter a valid channel name.');if(channelIds().some(cid=>channels[cid].name===clean))return say('That channel already exists.');const cid=randomToken(8);const c={id:cid,name:clean,created:Date.now(),createdBy:ME.pub};channels[cid]=c;serverRoot().get(id).get('channels').get(cid).put(c);openServerPanel(id,cid);};
+    b.querySelector('#svchannels').addEventListener('contextmenu',e=>{const btn=e.target.closest('button');if(!btn)return;e.preventDefault();const cid=channelIds().find(x=>btn.textContent==='# '+channels[x].name);if(!cid)return;const c=channels[cid];const action=prompt('Type R to rename this channel, or D to delete it.');if(!action)return;if(action.toLowerCase()==='r'){const v=prompt('New channel name:',c.name);if(!v)return;const clean=v.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-').replace(/-+/g,'-').slice(0,24);if(!clean)return say('Invalid channel name.');c.name=clean;serverRoot().get(id).get('channels').get(cid).put(c);openServerPanel(id,cid);}else if(action.toLowerCase()==='d'){if(channelIds().length<=1)return say('A server must keep at least one text channel.');if(!confirm('Delete #'+c.name+' and its channel history?'))return;c.deleted=true;serverRoot().get(id).get('channels').get(cid).put({deleted:true,deletedAt:Date.now()});if(selected===cid)selected=channelIds().find(x=>x!==cid)||'general';openServerPanel(id,selected);}});
+  }
+  if(owner)b.querySelector('#svrefresh').onclick=renderMembers;
+  renderChannels();startChannel(selected);drawChannelMessages(selected);await renderMembers();
+}
+async function toggleChannelReaction(id,channelId,cid,emoji){
+  const node=serverRoot().get(id).get('channelReactions').get(channelId).get(cid).get(encodeURIComponent(emoji)).get(ME.pub);
+  const current=await once(node);node.put(current?null:{pub:ME.pub,at:Date.now()});
+}
+async function refreshChannelReactions(id,channelId,cid,box){
+  const emojis=['👍','❤️','😂','🎉'];
+  for(const emoji of emojis){const data=await once(serverRoot().get(id).get('channelReactions').get(channelId).get(cid).get(encodeURIComponent(emoji)))||{};const count=Object.values(data).filter(Boolean).length;const btn=[...box.querySelectorAll('button')].find(x=>x.textContent.startsWith(emoji));if(btn){btn.textContent=emoji+(count?' '+count:'');btn.classList.toggle('active',!!data[ME.pub]);}}
+}
+async function setChannelPinned(id,channelId,m,pinned){
+  if(!m||m.deleted)return;
+  try{const body={serverId:id,channelId,cid:m.cid,t:m.t,ts:m.ts,replyTo:m.replyTo||'',pinned:!!pinned};const msg={...body,pub:m.pub,a:m.a,sig:await SEA.sign(body,ME.pair)};await new Promise((resolve,reject)=>channelNode(id,channelId).get(m.cid).put(msg,ack=>ack&&ack.err?reject(Error(ack.err)):resolve()));say(pinned?'Message pinned.':'Message unpinned.');}catch(e){say('Could not update the pin.');}
+}
+async function deleteChannelMessage(id,channelId,m){if(!m||m.pub!==ME.pub||!confirm('Delete this channel message for everyone?'))return;const body={serverId:id,channelId,cid:m.cid,deleted:true,ts:Date.now()};try{const msg={...body,pub:ME.pub,a:ME.alias,sig:await SEA.sign(body,ME.pair)};await new Promise((resolve,reject)=>channelNode(id,channelId).get(m.cid).put(msg,ack=>ack&&ack.err?reject(Error(ack.err)):resolve()));const key=id+':'+channelId;serverChatCache[key][m.cid]={cid:m.cid,pub:ME.pub,a:ME.alias,deleted:true,ts:body.ts};if(activeServer===id&&openServerChatId===key){const log=$('svchatlog');if(log){log.innerHTML='';Object.values(serverChatCache[key]).sort((a,b)=>a.ts-b.ts).forEach(x=>{const row=h('div','server-chat-msg');row.appendChild(h('b','',x.a));row.appendChild(h('p','deleted-note','Message deleted'));log.appendChild(row);});}}}catch(e){say('Could not delete that channel message.');}}
+
+$('serverAdd').onclick=createServerUI;
+if(location.hash.includes('invite=')){
+  const tok=location.hash.split('invite=')[1].split('&')[0];
+  const wait=setInterval(()=>{if(ME){clearInterval(wait);redeemInvite(tok);}},300);
+  setTimeout(()=>clearInterval(wait),30000);
+}
+
+</script>
